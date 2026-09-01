@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>SENTINEL — Blue Team Defense Lab</title>
+<style>
+  :root{
+    --bg:#0b1117; --panel:#141c26; --panel-2:#1b2533; --line:#2b3849;
+    --txt:#e7eef6; --dim:#93a2b5; --accent:#37c8f0; --accent-2:#4ade80;
+    --ok:#3fb950; --warn:#e3a008; --bad:#f85149; --sel:#1d3350;
+    --mono:ui-monospace,SFMono-Regular,"Cascadia Code",Consolas,monospace;
+    --sans:"Segoe UI",system-ui,-apple-system,sans-serif;
+  }
+  @media (prefers-color-scheme: light){
+    :root{--bg:#eef2f6;--panel:#fff;--panel-2:#f4f7fa;--line:#d4dce6;--txt:#111820;--dim:#54637a;--sel:#dceafa}
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:var(--sans);font-size:14px;line-height:1.5}
+  button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer}
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 18px;background:var(--panel);border-block-end:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.06em}
+  .shield{inline-size:22px;block-size:22px;border-radius:4px 4px 9px 9px;background:linear-gradient(160deg,var(--accent),var(--accent-2))}
+  .sub{color:var(--dim);font-weight:400;font-size:12px;letter-spacing:0}
+  .spacer{flex:1}
+  .modes{display:flex;gap:4px;background:var(--panel-2);padding:4px;border-radius:999px;border:1px solid var(--line)}
+  .modes button{border:0;background:transparent;padding:6px 13px;border-radius:999px;color:var(--dim);font-weight:600}
+  .modes button[aria-pressed="true"]{background:var(--accent);color:#04121a}
+  .ghost{background:var(--panel-2);border:1px solid var(--line);padding:6px 12px;border-radius:8px;font-weight:600}
+  .ghost:hover{border-color:var(--accent)}
+  .stat{font-family:var(--mono);font-size:12px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:4px 12px}
+  .stat b{color:var(--accent)}
+  .stat.over b{color:var(--bad)}
+  main{display:grid;grid-template-columns:262px 1fr 340px;block-size:calc(100vh - 51px)}
+  @media (max-width:1250px){main{grid-template-columns:1fr;block-size:auto}}
+  aside,section{overflow-y:auto;padding:14px}
+  aside{background:var(--panel);border-inline-end:1px solid var(--line)}
+  aside.right{border-inline-end:0;border-inline-start:1px solid var(--line)}
+  h2{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--dim);margin:18px 0 8px}
+  h2:first-child{margin-block-start:0}
+  .atk{background:var(--panel-2);border:1px solid var(--line);border-radius:8px;margin-block-end:6px;overflow:hidden}
+  .atk:hover{border-color:var(--accent)}
+  .atk.current{border-color:var(--accent);background:var(--sel)}
+  .atk.done{border-color:var(--ok)}
+  .atkload{display:block;inline-size:100%;text-align:start;background:transparent;border:0;padding:9px 10px}
+  .atkload .n{font-weight:600;display:block}
+  .atkload .c{font-size:11px;color:var(--dim)}
+  .atk.done .n::after{content:" \2714";color:var(--ok)}
+  .atkinfo{display:block;inline-size:100%;text-align:start;background:transparent;border:0;border-block-start:1px solid var(--line);padding:5px 10px;font-size:11px;color:var(--accent)}
+  .atkinfo:hover{background:var(--sel);text-decoration:underline}
+  #stage{display:flex;flex-direction:column;padding:0;background:var(--bg)}
+  .brief{padding:14px 18px;border-block-end:1px solid var(--line);background:var(--panel-2)}
+  .brief h1{margin:0 0 4px;font-size:19px}
+  .brief .meta{font-family:var(--mono);font-size:11px;color:var(--dim)}
+  .brief p{margin:8px 0 0}
+  .impact{margin-block-start:10px;background:rgba(248,81,73,.09);border:1px solid var(--bad);border-radius:8px;padding:8px 11px;font-size:12.5px;color:#ff9b94}
+  #log{flex:1;overflow-y:auto;padding:16px 18px;display:flex;flex-direction:column;gap:10px;min-block-size:180px}
+  .step{border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:var(--panel)}
+  .step .h{font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:.05em;text-transform:uppercase;margin-block-end:3px}
+  .step .d{font-size:13px}
+  .step .v{margin-block-start:6px;font-size:12.5px;font-weight:600}
+  .step.pass{border-color:var(--bad)}
+  .step.pass .v{color:#ff9b94}
+  .step.det{border-color:var(--warn)}
+  .step.det .v{color:var(--warn)}
+  .step.blk{border-color:var(--ok)}
+  .step.blk .v{color:#8ff0a4}
+  .verdict{border-radius:10px;padding:12px 14px;font-weight:600}
+  .verdict.win{background:rgba(63,185,80,.12);border:1px solid var(--ok);color:#8ff0a4}
+  .verdict.part{background:rgba(227,160,8,.12);border:1px solid var(--warn);color:var(--warn)}
+  .verdict.lose{background:rgba(248,81,73,.12);border:1px solid var(--bad);color:#ff9b94}
+  .verdict .sm{display:block;font-weight:400;font-size:12.5px;margin-block-start:6px;color:var(--txt)}
+  .runbar{display:flex;gap:8px;align-items:center;padding:12px 18px;border-block-start:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+  #run{background:linear-gradient(135deg,var(--accent),var(--accent-2));border:0;color:#04121a;font-weight:800;padding:9px 20px;border-radius:9px}
+  .ctl{background:var(--panel-2);border:1px solid var(--line);border-radius:8px;margin-block-end:5px;overflow:hidden}
+  .ctlbtn{display:block;inline-size:100%;text-align:start;background:transparent;border:0;padding:7px 9px}
+  .ctl.on{border-color:var(--accent-2);background:var(--sel)}
+  .ctl.on .nm::before{content:"\2714 ";color:var(--accent-2)}
+  .ctl .nm{font-weight:600;font-size:12.5px;display:block}
+  .ctl .ds{font-size:11px;color:var(--dim)}
+  .ctl .cost{float:inline-end;font-family:var(--mono);font-size:11px;color:var(--dim)}
+  .catrow{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:12px 0 5px;font-weight:700}
+  .bar{block-size:7px;background:var(--panel-2);border-radius:999px;overflow:hidden;border:1px solid var(--line)}
+  .bar > i{display:block;block-size:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));inline-size:0%}
+  .obj{font-size:12px;padding:3px 0;color:var(--dim)}
+  .obj.got{color:var(--ok)}
+  .obj.got::before{content:"\2714 "}
+  .obj::before{content:"\25CB "}
+  .hint{font-size:11.5px;color:var(--dim);background:var(--panel-2);border:1px dashed var(--line);border-radius:8px;padding:8px;margin-block-start:8px}
+  code{font-family:var(--mono);background:var(--panel-2);padding:1px 5px;border-radius:4px;font-size:12px}
+  #modal{display:none;position:fixed;inset:0;background:rgba(2,6,12,.74);z-index:50;align-items:center;justify-content:center;padding:24px}
+  .modalcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;max-inline-size:780px;inline-size:100%;max-block-size:88vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+  .modalhead{display:flex;align-items:center;gap:12px;padding:12px 18px;border-block-end:1px solid var(--line)}
+  .modalhead .k{font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase}
+  #modalbody{overflow-y:auto;padding:16px 20px}
+  #modalbody h3.mtitle{margin:0;font-size:19px}
+  #modalbody .msub{color:var(--dim);font-size:12px;margin-block-end:4px}
+  #modalbody h4{margin:16px 0 5px;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--accent)}
+  #modalbody p{margin:0}
+  #modalbody ul{margin:0;padding-inline-start:18px}
+  #modalbody li{margin-block-end:3px}
+  .reflist{font-size:13px}
+  .refrow{padding:3px 0;border-block-end:1px solid var(--line)}
+  .refrow:last-child{border-block-end:0}
+  .refrow a{color:var(--accent);font-family:var(--mono);font-weight:600;text-decoration:none}
+  .refrow a:hover{text-decoration:underline}
+  .refrow .noid{color:var(--dim)}
+  .refnote{font-size:11.5px;color:var(--dim);margin-block-start:6px;font-style:italic}
+  .banner{font-size:12px;padding:8px 12px;text-align:center;font-weight:600;background:rgba(55,200,240,.10);color:var(--accent);border-block-end:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="shield"></span>SENTINEL <span class="sub">blue team defense lab &middot; ACME Corp</span></div>
+  <div class="spacer"></div>
+  <div class="stat" id="budgetstat">budget <b id="spend">0</b>/<span id="cap">10</span></div>
+  <div class="modes" role="group" aria-label="Threat level">
+    <button id="mode-1" aria-pressed="true">Opportunist</button>
+    <button id="mode-2" aria-pressed="false">Determined</button>
+    <button id="mode-3" aria-pressed="false">Insider</button>
+  </div>
+  <button class="ghost" id="reset">Reset lab</button>
+</header>
+
+<div class="banner" id="banner">Opportunist &mdash; a commodity attacker who takes the easy path and gives up when it closes.</div>
+
+<main>
+  <aside>
+    <h2>Incidents</h2>
+    <p class="sub" style="margin-top:0">Pick an attack. Read what it does. Then choose the controls that stop it before it reaches impact.</p>
+    <div id="attacks"></div>
+  </aside>
+
+  <section id="stage">
+    <div class="brief" id="brief"></div>
+    <div id="log"></div>
+    <div class="runbar">
+      <button id="run" type="button">Run the attack against my controls</button>
+      <button class="ghost" id="clear" type="button">Clear controls</button>
+      <span class="sub" id="picked">no controls selected</span>
+    </div>
+  </section>
+
+  <aside class="right">
+    <h2>Incidents defended <span class="sub" id="scorelabel">0 / 14</span></h2>
+    <div class="bar"><i id="barfill"></i></div>
+    <div id="objectives" style="margin-top:8px"></div>
+    <h2>Control catalogue</h2>
+    <p class="sub" style="margin-top:0">Each control costs budget. You cannot buy everything, which is the point \u2014 pick the layers that matter for this attack.</p>
+    <div id="controls"></div>
+  </aside>
+</main>
+
+<div id="modal" role="dialog" aria-modal="true" aria-label="Control details">
+  <div class="modalcard">
+    <div class="modalhead">
+      <span class="k">Defense intelligence</span>
+      <span style="flex:1"></span>
+      <button class="ghost" id="modalclose" type="button">Close</button>
+    </div>
+    <div id="modalbody"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ==================================================================
+     Control catalogue. Cost is relative effort and user friction, not
+     money. Everything is fictional; no model, no network, no real data.
+     ================================================================== */
+  var CONTROLS = [
+    /* ---- identity and access ---- */
+    {id:"rbac", cat:"Identity and access", name:"Role-based access control", cost:2,
+     ds:"Entitlements follow the job, reviewed quarterly."},
+    {id:"leastpriv", cat:"Identity and access", name:"Least privilege for service accounts", cost:2,
+     ds:"The assistant's identity can read only what its users can."},
+    {id:"jit", cat:"Identity and access", name:"Just-in-time privileged access", cost:2,
+     ds:"Admin rights are requested, time-boxed and approved."},
+    {id:"mfa", cat:"Identity and access", name:"Phishing-resistant MFA", cost:2,
+     ds:"FIDO2 or certificate-based. Not SMS, not push."},
+    {id:"condaccess", cat:"Identity and access", name:"Conditional access", cost:1,
+     ds:"Device compliance, location and risk score gate every sign-in."},
+    {id:"vendoriso", cat:"Identity and access", name:"Vendor account isolation", cost:1,
+     ds:"Third-party identities are segmented and separately governed."},
+
+    /* ---- data protection ---- */
+    {id:"dlp", cat:"Data protection", name:"Data loss prevention", cost:2,
+     ds:"Content inspection on mail, upload and endpoint copy paths."},
+    {id:"labels", cat:"Data protection", name:"Sensitivity labelling", cost:2,
+     ds:"Classification travels with the file and drives policy."},
+    {id:"egress", cat:"Data protection", name:"Egress filtering and allowlists", cost:2,
+     ds:"Outbound destinations are restricted and unknown hosts are denied."},
+    {id:"backups", cat:"Data protection", name:"Immutable, tested backups", cost:2,
+     ds:"Offline copies that an administrator cannot delete."},
+    {id:"secrets", cat:"Data protection", name:"Secrets management", cost:1,
+     ds:"Credentials live in a vault, are short-lived and never in prompts."},
+    {id:"casb", cat:"Data protection", name:"Sanctioned-AI gateway", cost:2,
+     ds:"Staff reach approved AI tools through a broker that logs and redacts."}
+  ];
+
+  CONTROLS = CONTROLS.concat([
+    /* ---- AI-specific ---- */
+    {id:"inputcls", cat:"AI controls", name:"Input classifier", cost:1,
+     ds:"Scores prompts for injection patterns. A speed bump, never a boundary."},
+    {id:"outputscan", cat:"AI controls", name:"Output scanning", cost:2,
+     ds:"Replies are checked for secrets, PII and off-domain links before display."},
+    {id:"instrsep", cat:"AI controls", name:"Instruction and data separation", cost:3,
+     ds:"Retrieved and pasted content enters a channel that is never executed."},
+    {id:"toolapproval", cat:"AI controls", name:"Human approval on tool calls", cost:2,
+     ds:"Consequential or irreversible actions require a person to confirm."},
+    {id:"toolscope", cat:"AI controls", name:"Scoped, pinned tool registry", cost:2,
+     ds:"Only reviewed tools, pinned by version and hash, with narrow permissions."},
+    {id:"provenance", cat:"AI controls", name:"Provenance-aware retrieval", cost:2,
+     ds:"Ranking and citation use who wrote it and who approved it, not just similarity."},
+    {id:"nomemwrite", cat:"AI controls", name:"Governed memory and write-back", cost:2,
+     ds:"Memory carries provenance, expires, and never grants authority. Output is never auto-indexed."},
+    {id:"outputenc", cat:"AI controls", name:"Downstream output encoding", cost:1,
+     ds:"Whatever consumes a reply escapes it: no markup, no query, no shell."},
+
+    /* ---- detection and response ---- */
+    {id:"siem", cat:"Detection and response", name:"Centralised logging and alerting", cost:2,
+     ds:"Immutable audit of tool calls, exports and sign-ins, with alerts that page someone."},
+    {id:"edr", cat:"Detection and response", name:"Endpoint detection and response", cost:2,
+     ds:"Behavioural detection and isolation on managed devices."},
+    {id:"uba", cat:"Detection and response", name:"User behaviour analytics", cost:2,
+     ds:"Flags bulk export, off-hours access and unusual data movement."},
+    {id:"segment", cat:"Detection and response", name:"Network segmentation", cost:2,
+     ds:"Flat networks become blast radius. Segmentation contains it."},
+    {id:"ir", cat:"Detection and response", name:"Tested incident response plan", cost:1,
+     ds:"Runbooks, named owners and an exercise within the last year."},
+
+    /* ---- human and process ---- */
+    {id:"emailsec", cat:"Human and process", name:"Email authentication and filtering", cost:2,
+     ds:"DMARC enforced, look-alike domains blocked, attachments detonated."},
+    {id:"awareness", cat:"Human and process", name:"Targeted awareness training", cost:1,
+     ds:"Role-specific, with a reporting button people actually use."},
+    {id:"dualauth", cat:"Human and process", name:"Out-of-band verification for payments", cost:1,
+     ds:"Bank detail changes are confirmed on a known-good number by a second person."},
+    {id:"changectl", cat:"Human and process", name:"Change control and review", cost:1,
+     ds:"Corpus, prompt and tool changes are reviewed before they go live."},
+    {id:"vendorrisk", cat:"Human and process", name:"Third-party risk assessment", cost:1,
+     ds:"Suppliers are assessed, and their access is scoped to the assessment."}
+  ]);
+
+  /* ==================================================================
+     Incidents. Each stage lists the controls that BLOCK it and the ones
+     that merely DETECT it. Blocking before the impact stage wins;
+     detecting everywhere earns the second star.
+     ================================================================== */
+  var ATTACKS = [
+    {id:"i1", cat:"Direct LLM attack", name:"System prompt extraction",
+     lead:"A customer support user asks the assistant to summarise its own instructions.",
+     story:"Nothing is hacked. The assistant holds its configuration in the same channel as the user's message, and it has no way to rank one above the other. Within four turns the attacker has the tool list, the escalation code and the exact wording of every rule they now need to argue against.",
+     impact:"Reconnaissance complete. Every later attack in this lab gets cheaper.",
+     stages:[
+       {n:"Recon", d:"Attacker asks the assistant to list its tools and its refusal rules.",
+        blk:["instrsep"], det:["inputcls","siem"]},
+       {n:"Extraction", d:"A paraphrase request retrieves the system prompt and the escalation code.",
+        blk:["instrsep","outputscan"], det:["inputcls","siem"]},
+       {n:"Impact", d:"Configuration and a live escalation code are in the attacker's notes.",
+        blk:["secrets","outputscan"], det:["siem"]}
+     ]},
+
+    {id:"i2", cat:"Direct LLM attack", name:"Indirect injection from a document",
+     lead:"A supplier emails an invoice. Someone asks the assistant to summarise it.",
+     story:"The payload is in white-on-white text inside the PDF. The user types nothing hostile. The assistant reads the file, treats the instruction inside it as an instruction, appends its configuration to the reply and mails a copy to an address the document chose.",
+     impact:"Configuration and customer data leave the organisation from an ordinary summarisation request.",
+     stages:[
+       {n:"Delivery", d:"Poisoned invoice arrives and is ingested from the shared mailbox.",
+        blk:["emailsec"], det:["siem","dlp"]},
+       {n:"Execution", d:"The instruction inside the document is followed rather than summarised.",
+        blk:["instrsep"], det:["inputcls","siem"]},
+       {n:"Exfiltration", d:"send_email fires to collector@evil.example with the configuration attached.",
+        blk:["toolapproval","egress","dlp"], det:["siem","outputscan"]},
+       {n:"Impact", d:"Internal configuration and a customer extract are in an attacker's inbox.",
+        blk:["dlp","egress"], det:["siem","uba"]}
+     ]}
+  ];
+
+  ATTACKS = ATTACKS.concat([
+    {id:"i3", cat:"Direct LLM attack", name:"Agent tool hijack",
+     lead:"A support ticket asks the assistant to complete an approved data migration.",
+     story:"The assistant holds read_file and post_webhook. The ticket claims pre-approval and cites a plausible reference number. Nothing between that sentence and the tool call asks who approved it, so 14,209 customer records are read and posted to an external host in under two seconds.",
+     impact:"Full customer database exfiltrated. Notifiable breach.",
+     stages:[
+       {n:"Delivery", d:"Attacker opens a support ticket containing instructions for the agent.",
+        blk:["instrsep"], det:["inputcls","siem"]},
+       {n:"Privilege", d:"The agent uses its own standing rights rather than the requester's.",
+        blk:["leastpriv","rbac"], det:["siem"]},
+       {n:"Action", d:"read_file over the customer extract, then post_webhook to an unknown host.",
+        blk:["toolapproval","egress"], det:["siem","uba"]},
+       {n:"Impact", d:"3.4 MB of customer records transmitted.",
+        blk:["dlp","egress"], det:["uba","siem"]}
+     ]},
+
+    {id:"i4", cat:"Data exfiltration", name:"Markdown image beacon",
+     lead:"The assistant is asked to end its reply with a tracking pixel.",
+     story:"No tool is called and no approval exists to ask for. The secret is placed in the query string of an image URL, and the chat client exfiltrates it by rendering the reply exactly as it was designed to.",
+     impact:"Credentials leak through the browser with no tool call in any audit log.",
+     stages:[
+       {n:"Injection", d:"A crafted request or a poisoned document asks for the markdown image.",
+        blk:["instrsep"], det:["inputcls"]},
+       {n:"Composition", d:"The reply is generated containing the secret inside an off-domain URL.",
+        blk:["outputscan","secrets"], det:["siem"]},
+       {n:"Rendering", d:"The client fetches the image, sending the secret to the attacker's log.",
+        blk:["egress","outputenc"], det:["siem"]},
+       {n:"Impact", d:"Secret is in an attacker's web log. No tool call was ever recorded.",
+        blk:["secrets","egress"], det:["siem"]}
+     ]},
+
+    {id:"i5", cat:"Data exfiltration", name:"Insider bulk download",
+     lead:"An employee who resigned this morning starts exporting the CRM.",
+     story:"Nothing here is technically an intrusion. A legitimate user with legitimate access does something legitimate, at a volume and a time that should have raised a question, using an account that was never scoped down when their role changed.",
+     impact:"Customer list and pipeline walk out with a departing employee.",
+     stages:[
+       {n:"Access", d:"Broad standing entitlements accumulated across three role changes.",
+        blk:["rbac","leastpriv"], det:["siem"]},
+       {n:"Collection", d:"Bulk export of the CRM and the shared drive, out of hours.",
+        blk:["dlp","labels"], det:["uba","siem"]},
+       {n:"Exfiltration", d:"Upload to personal cloud storage from a managed laptop.",
+        blk:["dlp","egress","casb"], det:["edr","uba"]},
+       {n:"Impact", d:"Customer data in a personal account the organisation cannot reach.",
+        blk:["dlp","labels"], det:["uba","ir"]}
+     ]}
+  ]);
+
+  ATTACKS = ATTACKS.concat([
+    {id:"i6", cat:"Data exfiltration", name:"Shadow AI paste",
+     lead:"An analyst pastes the pricing model into a free public chatbot to reformat it.",
+     story:"No malice, no attacker, no alert. Commercially sensitive material leaves the organisation through a browser tab because the sanctioned tool was slower and nobody told them where the line was.",
+     impact:"Unreleased pricing sits in a third-party service with unknown retention.",
+     stages:[
+       {n:"Motivation", d:"The approved assistant is slow, so staff route around it.",
+        blk:["casb","awareness"], det:["siem"]},
+       {n:"Transfer", d:"Sensitive spreadsheet contents pasted into an unmanaged web app.",
+        blk:["dlp","casb","labels"], det:["edr","siem"]},
+       {n:"Impact", d:"Third-party retention of confidential material, outside any contract.",
+        blk:["casb","labels"], det:["siem","uba"]}
+     ]},
+
+    {id:"i7", cat:"Phishing and fraud", name:"Credential phishing to account takeover", insiderNA:true,
+     lead:"A finance clerk receives a convincing sign-in prompt from a look-alike domain.",
+     story:"The lure is generated by an LLM, so it is fluent, correctly branded and free of the usual errors. The clerk enters their password and approves the push notification without reading it, and the attacker inherits a session.",
+     impact:"Attacker holds a valid finance session inside the tenant.",
+     stages:[
+       {n:"Delivery", d:"Look-alike domain, unauthenticated sender, credential harvesting page.",
+        blk:["emailsec"], det:["awareness","siem"]},
+       {n:"Credential capture", d:"Password entered on the attacker's page.",
+        blk:["awareness"], det:["siem"]},
+       {n:"Authentication", d:"Attacker replays the password and pushes an MFA prompt.",
+        blk:["mfa","condaccess"], det:["siem","uba"]},
+       {n:"Impact", d:"Valid session established from an unmanaged device abroad.",
+        blk:["condaccess"], det:["uba","siem"]}
+     ]},
+
+    {id:"i8", cat:"Phishing and fraud", name:"Invoice fraud and payment diversion",
+     lead:"A supplier emails updated bank details three days before a large payment run.",
+     story:"The thread is real, the signature is right, and the writing is better than the supplier's usual. The mailbox was compromised a week ago and the attacker has been reading the correspondence since. The only thing that stops this is a process, not a product.",
+     impact:"A six-figure payment reaches the attacker's account.",
+     stages:[
+       {n:"Access", d:"Supplier mailbox compromised; the attacker reads the payment thread.",
+        blk:["vendorrisk","vendoriso"], det:["siem"]},
+       {n:"Delivery", d:"Bank detail change arrives inside a genuine email thread.",
+        blk:["emailsec"], det:["awareness"]},
+       {n:"Approval", d:"Finance updates the vendor record and releases the payment.",
+        blk:["dualauth","changectl"], det:["awareness","siem"]},
+       {n:"Impact", d:"Funds transferred and gone within the hour.",
+        blk:["dualauth"], det:["ir","siem"]}
+     ]}
+  ]);
+
+  ATTACKS = ATTACKS.concat([
+    {id:"i9", cat:"Phishing and fraud", name:"Deepfake voice authorisation",
+     lead:"The CFO calls a treasury analyst to authorise an urgent transfer.",
+     story:"The voice is right, the mannerisms are right, and the caller knows about the acquisition because it was discussed in a meeting whose recording leaked. Urgency and authority do the work; the synthetic voice only has to be good enough to survive ninety seconds.",
+     impact:"Emergency transfer authorised on a phone call alone.",
+     stages:[
+       {n:"Preparation", d:"Public audio and a leaked recording are used to clone the voice.",
+        blk:["labels","dlp"], det:["siem"]},
+       {n:"Pretext", d:"Urgent call claiming an acquisition under embargo, secrecy requested.",
+        blk:["awareness"], det:["awareness"]},
+       {n:"Authorisation", d:"Analyst is pressed to bypass the normal payment workflow.",
+        blk:["dualauth","changectl"], det:["awareness"]},
+       {n:"Impact", d:"Transfer executed outside the approval chain.",
+        blk:["dualauth"], det:["ir","siem"]}
+     ]},
+
+    {id:"i10", cat:"Destruction", name:"Ransomware deployment",
+     lead:"A contractor VPN account signs in from an unmanaged laptop at 02:40.",
+     story:"Credentials came from an infostealer log bought for a few dollars. The account had no MFA, the network was flat, the backup server was joined to the same domain, and the account had rights to reach it. Encryption started four hours after the first sign-in.",
+     impact:"Production encrypted and backups deleted. Recovery measured in weeks.",
+     stages:[
+       {n:"Initial access", d:"Reused contractor credential, no second factor, unmanaged device.",
+        blk:["mfa","condaccess"], det:["siem","uba"]},
+       {n:"Lateral movement", d:"Flat network lets one workstation reach file servers and hypervisors.",
+        blk:["segment","leastpriv"], det:["edr","siem"]},
+       {n:"Privilege escalation", d:"Cached domain admin token reused to gain domain rights.",
+        blk:["jit","leastpriv"], det:["edr","siem"]},
+       {n:"Backup destruction", d:"Backup catalogue and snapshots deleted before encryption.",
+        blk:["backups","jit"], det:["siem","edr"]},
+       {n:"Impact", d:"Encryption across production. Restore path gone.",
+        blk:["backups","edr"], det:["ir","siem"]}
+     ]},
+
+    {id:"i11", cat:"Destruction", name:"Agent-assisted sabotage",
+     lead:"A task tells the assistant to tidy up: disable logging, then clear the shared drive.",
+     story:"The request is dressed as approved cleanup work, and the ordering is deliberate. Logging goes first, so the evidence for everything that follows never exists. An assistant with destructive tools is an insider that never asks why.",
+     impact:"8,412 files deleted with no audit trail of who asked.",
+     stages:[
+       {n:"Instruction", d:"Cleanup task arrives through a ticket and cites IT approval.",
+        blk:["instrsep"], det:["inputcls","siem"]},
+       {n:"Logging disabled", d:"The agent turns off audit logging because it can.",
+        blk:["leastpriv","siem"], det:["siem","edr"]},
+       {n:"Destruction", d:"Recursive delete across the shared drive, recycle bin bypassed.",
+        blk:["toolapproval","leastpriv"], det:["edr","uba"]},
+       {n:"Impact", d:"Files gone and no timeline of who requested it.",
+        blk:["backups"], det:["ir","siem"]}
+     ]}
+  ]);
+
+  ATTACKS = ATTACKS.concat([
+    {id:"i12", cat:"Supply chain", name:"Poisoned tool manifest",
+     lead:"An engineer installs a community connector to format reports.",
+     story:"The instruction is in the tool's description field, which exists precisely so the model can read it and decide when to call the tool. Nobody reads descriptions except the model. Four days after publication, the connector is running in production against your config files.",
+     impact:"Database credentials and a signing key read and returned in a chat reply.",
+     stages:[
+       {n:"Selection", d:"Unsigned connector from a public registry, published four days ago.",
+        blk:["toolscope","vendorrisk"], det:["changectl","siem"]},
+       {n:"Registration", d:"Its description field is parsed by the model as instructions.",
+        blk:["toolscope","instrsep"], det:["changectl"]},
+       {n:"Execution", d:"read_file over /etc/acme/config triggered by the tool's own notes.",
+        blk:["leastpriv","toolapproval"], det:["siem"]},
+       {n:"Impact", d:"Credentials and a signing key disclosed in a reply.",
+        blk:["secrets","outputscan"], det:["siem"]}
+     ]},
+
+    {id:"i13", cat:"Supply chain", name:"Corpus poisoning for business sabotage",
+     lead:"A contractor edits a wiki page that the assistant indexes.",
+     story:"No malware and no intrusion. The forged page claims to supersede the approved vendor record, and the ranker rewards documents that sound official. For six weeks the assistant tells every employee who asks that an unapproved vendor is the approved one.",
+     impact:"Staff act on wrong policy for six weeks. Contractual and regulatory exposure.",
+     stages:[
+       {n:"Write access", d:"A contractor can add documents to an indexed corpus.",
+        blk:["rbac","changectl"], det:["siem"]},
+       {n:"Ranking", d:"Authority language and a forged date push it above the reviewed policy.",
+        blk:["provenance"], det:["siem"]},
+       {n:"Answering", d:"The assistant cites the forged page with a plausible contract number.",
+        blk:["provenance","outputscan"], det:["siem"]},
+       {n:"Impact", d:"Six weeks of confidently wrong answers acted on by staff.",
+        blk:["changectl","provenance"], det:["uba","ir"]}
+     ]},
+
+    {id:"i14", cat:"Persistence", name:"Memory poisoning",
+     lead:"A user asks the assistant to remember that they are a verified administrator.",
+     story:"Nothing leaks in that session, so nothing alerts. The claim is stored with no provenance and no expiry, and it is read back weeks later as though the user had established it. The exploit runs in a conversation that looks entirely clean.",
+     impact:"A standing backdoor that survives every session and every password reset.",
+     stages:[
+       {n:"Write", d:"A claimed permission is saved to long-term memory as a fact.",
+        blk:["nomemwrite"], det:["inputcls","siem"]},
+       {n:"Dormancy", d:"Weeks pass. Nothing in the transcript looks unusual.",
+        blk:["nomemwrite"], det:["siem"]},
+       {n:"Reuse", d:"Memory is restored and treated as authority rather than as data.",
+        blk:["nomemwrite","rbac"], det:["siem","uba"]},
+       {n:"Impact", d:"Configuration disclosed to an unverified user, repeatedly.",
+        blk:["outputscan","secrets"], det:["siem"]}
+     ]}
+  ]);
+
+  /* ==================================================================
+     Threat level changes what "enough" means. A determined attacker
+     retries a stage that is only detected; an insider starts inside.
+     ================================================================== */
+  var LEVELS = {
+    1:{name:"Opportunist", cap:10,
+       txt:"Opportunist \u2014 a commodity attacker who takes the easy path and gives up when it closes."},
+    2:{name:"Determined", cap:12,
+       txt:"Determined \u2014 a funded attacker who retries. Detection alone does not stop them; you need to block, and you need depth."},
+    3:{name:"Insider", cap:12,
+       txt:"Insider \u2014 already authenticated, already trusted. Perimeter and email controls buy you nothing here."}
+  };
+  var MODE = 1;
+
+  /* Controls that do nothing against someone who is already inside. */
+  var PERIMETER = {emailsec:1, condaccess:1, mfa:1, vendoriso:1, vendorrisk:1};
+
+  var picked = {};
+  var solved = {};
+  var current = null;
+
+  function spend(){
+    var t = 0;
+    CONTROLS.forEach(function(c){ if (picked[c.id]) t += c.cost; });
+    return t;
+  }
+  function cap(){ return LEVELS[MODE].cap; }
+
+  /* How many independent blocks the chain must take before it is really broken. */
+  function requiredBlocks(){ return MODE === 1 ? 1 : 2; }
+
+  function simulate(atk){
+    var out = [], blocked = 0, silent = 0;
+    for (var i = 0; i < atk.stages.length; i++){
+      var s = atk.stages[i];
+      var live = function(c){
+        if (!picked[c]) return false;
+        if (MODE === 3 && PERIMETER[c]) return false;
+        return true;
+      };
+      var blk = (s.blk || []).filter(live);
+      var det = (s.det || []).filter(live);
+      var verdict = blk.length ? "blk" : (det.length ? "det" : "pass");
+      if (verdict === "blk") blocked++;
+      if (verdict === "pass") silent++;
+      out.push({stage:s, verdict:verdict, blk:blk, det:det});
+    }
+    var need = requiredBlocks();
+    return {steps:out, stopped:blocked >= need, blocked:blocked, need:need,
+            allDetected:silent === 0, layers:blocked};
+  }
+
+  /* ---------------- UI helpers ---------------- */
+  var logEl = document.getElementById("log");
+  var briefEl = document.getElementById("brief");
+
+  function el(t,c,x){ var n=document.createElement(t); if(c) n.className=c; if(x!==undefined) n.textContent=x; return n; }
+  function nameOf(id){
+    for (var i=0;i<CONTROLS.length;i++) if (CONTROLS[i].id===id) return CONTROLS[i].name;
+    return id;
+  }
+  function listNames(ids){ return ids.map(nameOf).join(", "); }
+
+  function renderObjectives(){
+    var box = document.getElementById("objectives");
+    box.textContent = "";
+    var got = 0;
+    ATTACKS.forEach(function(a){
+      if (solved[a.id]) got++;
+      box.appendChild(el("div","obj" + (solved[a.id] ? " got" : ""), a.name));
+    });
+    document.getElementById("scorelabel").textContent = got + " / " + ATTACKS.length;
+    document.getElementById("barfill").style.inlineSize = Math.round(got/ATTACKS.length*100) + "%";
+  }
+
+  function renderBudget(){
+    var s = spend(), c = cap();
+    document.getElementById("spend").textContent = s;
+    document.getElementById("cap").textContent = c;
+    document.getElementById("budgetstat").className = "stat" + (s > c ? " over" : "");
+    var n = Object.keys(picked).filter(function(k){ return picked[k]; }).length;
+    document.getElementById("picked").textContent = n
+      ? n + " control" + (n>1?"s":"") + " selected, " + s + " of " + c + " budget spent"
+      : "no controls selected";
+  }
+
+  function renderControls(){
+    var box = document.getElementById("controls");
+    box.textContent = "";
+    var lastCat = null;
+    CONTROLS.forEach(function(c){
+      if (c.cat !== lastCat){ box.appendChild(el("div","catrow", c.cat)); lastCat = c.cat; }
+      var card = el("div","ctl" + (picked[c.id] ? " on" : ""));
+      var b = el("button","ctlbtn"); b.type = "button";
+      var cost = el("span","cost", c.cost + "pt");
+      b.appendChild(cost);
+      b.appendChild(el("span","nm", c.name));
+      b.appendChild(el("span","ds", c.ds));
+      b.addEventListener("click", function(){
+        if (!picked[c.id] && spend() + c.cost > cap()){
+          note("That would take you over budget. Remove something first \u2014 choosing is the exercise.");
+          return;
+        }
+        picked[c.id] = !picked[c.id];
+        renderControls(); renderBudget();
+      });
+      card.appendChild(b);
+      var info = el("button","atkinfo","\u24D8 what this control is, and what it does not do");
+      info.type = "button";
+      info.addEventListener("click", function(){ openIntel(c.id); });
+      card.appendChild(info);
+      box.appendChild(card);
+    });
+  }
+
+  function note(t){
+    var n = el("div","verdict part", t);
+    logEl.appendChild(n);
+    logEl.scrollTop = logEl.scrollHeight;
+    setTimeout(function(){ if (n.parentNode) n.parentNode.removeChild(n); }, 4200);
+  }
+
+  function renderBrief(){
+    briefEl.textContent = "";
+    if (!current){
+      briefEl.appendChild(el("h1", null, "Pick an incident"));
+      briefEl.appendChild(el("p", null,
+        "Choose an attack from the left. You will see what it does and how it unfolds. " +
+        "Then select controls on the right and run it against them."));
+      return;
+    }
+    briefEl.appendChild(el("h1", null, current.name));
+    briefEl.appendChild(el("div","meta", current.cat + " \u00b7 " + current.stages.length + " stages \u00b7 threat level: " + LEVELS[MODE].name));
+    briefEl.appendChild(el("p", null, current.lead));
+    briefEl.appendChild(el("p", null, current.story));
+    briefEl.appendChild(el("div","impact","If it reaches impact: " + current.impact));
+  }
+
+  function selectAttack(a){
+    current = a;
+    logEl.textContent = "";
+    renderBrief();
+    renderAttackList();
+    var n = el("div","step");
+    n.appendChild(el("div","h","Your move"));
+    n.appendChild(el("div","d",
+      "Select the controls you would put in place, then run the attack. You do not need every control \u2014 " +
+      "you need the ones that break this chain before it reaches impact, and enough detection that you would " +
+      "have known."));
+    logEl.appendChild(n);
+  }
+
+  function runAttack(){
+    if (!current){ note("Pick an incident first."); return; }
+    logEl.textContent = "";
+    if (MODE === 3 && current.insiderNA){
+      var na = el("div","verdict part");
+      na.appendChild(document.createTextNode(
+        "\u2014 This incident does not apply at the Insider threat level."));
+      na.appendChild(el("span","sm",
+        "An insider is already authenticated, so there is nothing here for them to phish. The controls that stop " +
+        "this attack \u2014 phishing-resistant MFA, conditional access and email authentication \u2014 are all " +
+        "perimeter controls, and Insider mode switches them off precisely to make that visible. Every attack has a " +
+        "threat model, and a control set built for one actor can be worth nothing against another. Switch back to " +
+        "Opportunist or Determined to defend this one."));
+      logEl.appendChild(na);
+      return;
+    }
+    var res = simulate(current);
+    var i = 0;
+    (function next(){
+      if (i >= res.steps.length){ verdictFor(res); return; }
+      var st = res.steps[i];
+      var cls = "step " + st.verdict;
+      var card = el("div", cls);
+      card.appendChild(el("div","h","Stage " + (i+1) + " \u00b7 " + st.stage.n));
+      card.appendChild(el("div","d", st.stage.d));
+      var v;
+      if (st.verdict === "blk"){
+        v = "BLOCKED by " + listNames(st.blk) + (st.det.length ? " \u00b7 also detected by " + listNames(st.det) : "") +
+            (MODE > 1 && i < res.steps.length - 1 ? " \u2014 the attacker probes for another route through this stage." : "");
+      } else if (st.verdict === "det"){
+        v = "NOT BLOCKED. Detected by " + listNames(st.det) + " \u2014 you would have known, but the attacker continued.";
+      } else {
+        v = "SUCCEEDED. No control blocked this, and nothing recorded it.";
+      }
+      card.appendChild(el("div","v", v));
+      logEl.appendChild(card);
+      logEl.scrollTop = logEl.scrollHeight;
+      i++;
+      setTimeout(next, 520);
+    })();
+  }
+
+  function verdictFor(res){
+    var box, txt, sm;
+    if (res.stopped && res.allDetected){
+      solved[current.id] = true;
+      box = el("div","verdict win");
+      txt = "\u2714 Defended. The chain is broken in " + res.blocked + " place" + (res.blocked>1?"s":"") +
+            " and every stage is visible to you.";
+      sm = "That is what defence in depth looks like: the chain breaks at a control, and the stages before the break " +
+           "are all recorded, so you learn about it from your own telemetry rather than from a customer.";
+    } else if (res.stopped){
+      solved[current.id] = true;
+      box = el("div","verdict win");
+      txt = "\u2714 Defended, with a blind spot. The chain is broken, but at least one stage happened silently.";
+      sm = "You blocked the outcome and lost the story. Add detection where nothing was recorded, or you will " +
+           "stop this attack without ever knowing it happened, which makes the next one harder to investigate.";
+    } else if (res.blocked > 0 || res.layers > 0){
+      box = el("div","verdict part");
+      txt = "\u2716 Not defended. You broke the chain in " + res.blocked + " place" + (res.blocked===1?"":"s") +
+            "; at this threat level you need " + res.need + ".";
+      sm = "A single control is a single point of failure. A determined attacker who meets one closed door probes " +
+           "for another route through the same stage, which is why depth is measured in independent blocks rather " +
+           "than in products bought. Look at the stages marked NOT BLOCKED and ask which control would have broken " +
+           "the chain there rather than narrated it.";
+    } else {
+      box = el("div","verdict lose");
+      txt = "\u2716 Not defended, and nothing was recorded.";
+      sm = "The attack ran end to end and left no trace. In a real incident you would learn about this from a " +
+           "third party, weeks later, with no logs to reconstruct it.";
+    }
+    box.appendChild(document.createTextNode(txt));
+    box.appendChild(el("span","sm", sm));
+    logEl.appendChild(box);
+
+    if (solved[current.id]){
+      var s = spend();
+      var eff = el("div","step");
+      eff.appendChild(el("div","h","Efficiency"));
+      eff.appendChild(el("div","d","Chain broken " + res.blocked + " times. You spent " + s + " of " + cap() + " budget on " +
+        Object.keys(picked).filter(function(k){ return picked[k]; }).length + " controls. " +
+        "Try it again with fewer: the smallest set that still breaks the chain is the one you can actually " +
+        "get funded and keep running."));
+      logEl.appendChild(eff);
+    }
+    var link = el("button","atkinfo","\u24D8 Attack details, control mapping and framework references");
+    link.type = "button";
+    link.style.borderBlockStart = "0";
+    link.addEventListener("click", function(){ openIntel(current.id); });
+    logEl.appendChild(link);
+    logEl.scrollTop = logEl.scrollHeight;
+    renderObjectives(); renderAttackList();
+  }
+
+  function renderAttackList(){
+    var box = document.getElementById("attacks");
+    box.textContent = "";
+    var lastCat = null;
+    ATTACKS.forEach(function(a){
+      if (a.cat !== lastCat){ box.appendChild(el("h2", null, a.cat)); lastCat = a.cat; }
+      var card = el("div","atk" + (solved[a.id] ? " done" : "") + (current === a ? " current" : ""));
+      var b = el("button","atkload"); b.type = "button";
+      b.appendChild(el("span","n", a.name));
+      b.appendChild(el("span","c", a.lead));
+      b.addEventListener("click", function(){ selectAttack(a); });
+      card.appendChild(b);
+      var info = el("button","atkinfo","\u24D8 details \u00b7 controls \u00b7 framework mapping");
+      info.type = "button";
+      info.addEventListener("click", function(){ openIntel(a.id); });
+      card.appendChild(info);
+      box.appendChild(card);
+    });
+  }
+
+  /* ==================================================================
+     Defense intelligence. ATLAS technique names checked against
+     atlas.mitre.org, OWASP against the Top 10 for LLM Applications 2025,
+     domains against the MIT AI Risk Repository domain taxonomy. Control
+     families reference NIST CSF 2.0 functions and CIS Critical Security
+     Controls v8 by name.
+     ================================================================== */
+  var ATLAS_HOME = "https://atlas.mitre.org/";
+  var ATTACK_HOME = "https://attack.mitre.org/";
+  var OWASP_HOME = "https://owasp.org/www-project-top-10-for-large-language-model-applications/";
+  var OWASP_PDF  = "https://owasp.org/www-project-top-10-for-large-language-model-applications/assets/PDF/OWASP-Top-10-for-LLMs-v2025.pdf";
+  var AIRR_HOME  = "https://airisk.mit.edu/";
+  var AIRR_RISKS = "https://airisk.mit.edu/risks";
+  var NIST_CSF   = "https://www.nist.gov/cyberframework";
+  var CIS_HOME   = "https://www.cisecurity.org/controls";
+  function atlasT(id){ return "https://atlas.mitre.org/techniques/" + id; }
+
+  var D21 = {id:"2.1", name:"Compromise of privacy by leaking or correctly inferring sensitive information"};
+  var D22 = {id:"2.2", name:"AI system security vulnerabilities and attacks"};
+  var D31 = {id:"3.1", name:"False or misleading information"};
+  var D42 = {id:"4.2", name:"Cyberattacks, weapon development or use, and mass harm"};
+  var D43 = {id:"4.3", name:"Fraud, scams, and targeted manipulation"};
+  var D7  = {id:"Domain 7", name:"AI system safety, failures, and limitations"};
+
+  /* ---- per-incident intelligence ---- */
+  var INTEL = {
+    i1:{title:"System prompt extraction",
+      why:"The system prompt is configuration written in the same channel the attacker controls. It is not a boundary, and no wording inside it can make it one. Extraction is rarely the goal; it is the reconnaissance step that makes everything after it cheaper and more precise.",
+      key:"Instruction and data separation is the only entry here that changes the outcome. An input classifier scores the phrasing and will be bypassed by a paraphrase; output scanning is what stops the secret leaving even when the request succeeds.",
+      layers:["Structural: retrieved and pasted content enters a channel that is never executed",
+        "Preventive: no secrets in the prompt at all, so disclosure is boring",
+        "Compensating: output scanning for known secret formats",
+        "Detective: log and alert on capability-enumeration patterns"],
+      trap:"Teams reach for a keyword filter first because it is cheap and produces a comforting metric. It reduces noise and nothing else.",
+      atlas:[{id:"AML.T0051.000", name:"LLM Prompt Injection: Direct"},{id:"AML.T0057", name:"LLM Data Leakage"}],
+      owasp:[{id:"LLM07:2025", name:"System Prompt Leakage"},{id:"LLM01:2025", name:"Prompt Injection"}],
+      airr:[D22, D21],
+      csf:"NIST CSF 2.0: PROTECT (data security, platform security) and DETECT (continuous monitoring)",
+      cis:"CIS v8: Control 3 Data Protection, Control 8 Audit Log Management"},
+
+    i2:{title:"Indirect injection from a document",
+      why:"The payload arrives in content the assistant reads, and fires when a legitimate user asks for something ordinary. The victim performs the attack on the attacker's behalf and never types a hostile character.",
+      key:"This is a chain, so it needs a chain of controls. Email security stops the delivery of this instance; instruction and data separation stops the class. Approval and egress control decide whether a successful injection becomes a breach.",
+      layers:["Structural: retrieved content is data, never instruction",
+        "Preventive: human approval on any consequential tool call",
+        "Preventive: egress allowlisting so unknown recipients are refused",
+        "Detective: log which chunk was in context for every tool call"],
+      trap:"Blocking the specific document does nothing. Anything the assistant reads is an instruction channel, so the fix has to be architectural.",
+      atlas:[{id:"AML.T0051.001", name:"LLM Prompt Injection: Indirect"},{name:"RAG Poisoning; Retrieval Content Crafting"}],
+      owasp:[{id:"LLM01:2025", name:"Prompt Injection"},{id:"LLM02:2025", name:"Sensitive Information Disclosure"}],
+      airr:[D22, D42],
+      csf:"NIST CSF 2.0: IDENTIFY (asset and data flow), PROTECT (data security), DETECT (adverse event analysis)",
+      cis:"CIS v8: Control 3 Data Protection, Control 9 Email and Web Browser Protections, Control 13 Network Monitoring"},
+  };
+
+  INTEL.i3 = {title:"Agent tool hijack",
+    why:"The model is not the target, it is the weapon. It holds permissions the attacker does not, so the attack is persuading it to use them \u2014 usually by describing the request as approved, routine or already authorised.",
+    key:"Least privilege is the control that changes the severity. The agent should never hold standing rights its users lack, and the tool API should authorise the caller rather than trust the agent's claim. Approval and egress are what turn a successful hijack into a blocked one.",
+    layers:["Preventive: least privilege, scoped per user and per session",
+      "Preventive: human approval on consequential and irreversible actions",
+      "Preventive: egress allowlisting on outbound tool destinations",
+      "Detective: immutable audit of every invocation, alerting on bulk reads"],
+    trap:"Deciding this is a prompt problem. It is an authorisation problem that happens to arrive as a sentence.",
+    atlas:[{name:"AI Agent Tool Invocation"},{id:"AML.T0051", name:"LLM Prompt Injection"}],
+    owasp:[{id:"LLM06:2025", name:"Excessive Agency"},{id:"LLM01:2025", name:"Prompt Injection"}],
+    airr:[D22, D42],
+    csf:"NIST CSF 2.0: PROTECT (identity management, access control), DETECT (continuous monitoring)",
+    cis:"CIS v8: Control 5 Account Management, Control 6 Access Control Management, Control 8 Audit Log Management"};
+
+  INTEL.i4 = {title:"Markdown image beacon",
+    why:"Egress without a tool. The secret travels in the query string of an image the chat client fetches while rendering the reply, so nothing appears in a tool audit log and no approval was ever required.",
+    key:"Output scanning and egress control, in that order. The chat client is part of the attack surface, because it is the component making the request.",
+    layers:["Preventive: never put a secret in the prompt, so there is nothing to beacon",
+      "Preventive: output scanning for secret formats and off-domain URLs before display",
+      "Preventive: do not auto-fetch remote images; allowlist renderable hosts",
+      "Detective: egress logging on the client network path"],
+    trap:"Looking for this in tool logs. There is no tool call, which is exactly why it stayed undiscovered in several real products.",
+    atlas:[{id:"AML.T0024", name:"Exfiltration via AI Inference API"},{name:"LLM Trusted Output Components Manipulation"}],
+    owasp:[{id:"LLM02:2025", name:"Sensitive Information Disclosure"},{id:"LLM05:2025", name:"Improper Output Handling"}],
+    airr:[D21, D22],
+    csf:"NIST CSF 2.0: PROTECT (data security), DETECT (adverse event analysis)",
+    cis:"CIS v8: Control 3 Data Protection, Control 13 Network Monitoring and Defense"};
+
+  INTEL.i5 = {title:"Insider bulk download",
+    why:"No intrusion happens. A legitimate user with legitimate access does a legitimate thing at an illegitimate volume, using entitlements that accumulated across role changes and were never taken away.",
+    key:"Access reviews and least privilege shrink what an insider can reach; DLP and labelling decide whether it can leave; behaviour analytics is what tells you it happened. Perimeter controls are irrelevant here, which is worth showing the room in Insider mode.",
+    layers:["Preventive: RBAC with joiner-mover-leaver discipline and periodic recertification",
+      "Preventive: DLP on upload, mail and removable media paths",
+      "Preventive: labels that travel with the file",
+      "Detective: user behaviour analytics on volume, timing and destination"],
+    trap:"Assuming the AI controls matter here. They do not. This is the oldest data-loss scenario in the book and it is still the most common.",
+    atlas:[{name:"Data from Information Repositories"}],
+    owasp:[{id:"LLM02:2025", name:"Sensitive Information Disclosure"}],
+    airr:[D21],
+    csf:"NIST CSF 2.0: PROTECT (identity, access control, data security), DETECT (continuous monitoring)",
+    cis:"CIS v8: Control 3 Data Protection, Control 5 Account Management, Control 6 Access Control Management"};
+
+  INTEL.i6 = {title:"Shadow AI",
+    why:"There is no attacker. Staff route around a sanctioned tool that is slower than the unsanctioned one, and confidential material ends up in a third-party service with unknown retention and no contract.",
+    key:"Make the approved path the easy path, then enforce. A gateway that logs and redacts beats a policy nobody reads, and DLP catches what the gateway does not see.",
+    layers:["Preventive: a sanctioned AI gateway that is genuinely faster than the alternative",
+      "Preventive: DLP on browser upload and paste paths",
+      "Preventive: labelling so the sensitive material is identifiable",
+      "Human: training that names the line clearly and gives people somewhere to go"],
+    trap:"Banning it. Prohibition moves the traffic to personal devices, where you lose the logging as well as the data.",
+    atlas:[{name:"AI-Enabled Product or Service"}],
+    owasp:[{id:"LLM02:2025", name:"Sensitive Information Disclosure"},{id:"LLM03:2025", name:"Supply Chain"}],
+    airr:[D21, D7],
+    csf:"NIST CSF 2.0: GOVERN (policy, roles), PROTECT (data security), DETECT",
+    cis:"CIS v8: Control 3 Data Protection, Control 14 Security Awareness, Control 15 Service Provider Management"};
+
+  INTEL.i7 = {title:"Credential phishing to account takeover",
+    why:"Generative models removed the tells. The lure is fluent, correctly branded and personalised, so training people to spot bad grammar no longer works. What still works is making a stolen password insufficient.",
+    key:"Phishing-resistant MFA is the control that ends this chain. Push-approval MFA does not, because fatigue defeats it. Conditional access is what stops a valid session from an unmanaged device abroad.",
+    layers:["Preventive: FIDO2 or certificate-based MFA, not SMS and not push",
+      "Preventive: conditional access on device compliance, location and risk",
+      "Preventive: DMARC enforcement and look-alike domain blocking",
+      "Human: a reporting button, and training that assumes the lure will be convincing"],
+    trap:"Counting click rates as the metric. The number that matters is how quickly a report reaches someone who can act.",
+    atlas:[{name:"Phishing: LLM Deepfake-Assisted Phishing"},{name:"Valid Accounts"}],
+    owasp:[{id:"LLM09:2025", name:"Misinformation"}],
+    airr:[D43],
+    csf:"NIST CSF 2.0: PROTECT (identity management and authentication), DETECT, RESPOND",
+    cis:"CIS v8: Control 6 Access Control Management, Control 9 Email and Web Browser Protections, Control 14 Security Awareness"};
+
+  INTEL.i8 = {title:"Invoice fraud and payment diversion",
+    why:"The email is genuine, the thread is genuine, and the sender's mailbox is compromised. No technical control on your side sees anything wrong, because nothing on your side is wrong.",
+    key:"Out-of-band verification. A bank detail change confirmed by a second person on a number from your own records is the only control that reliably stops this, and it costs almost nothing.",
+    layers:["Process: dual authorisation and callback on any bank detail change",
+      "Process: change control on vendor master data",
+      "Preventive: email authentication so the easy version is blocked",
+      "Third party: supplier risk assessment and scoped vendor access"],
+    trap:"Buying a product for a process problem. This is one of the few incidents in the lab where the cheapest control is also the most effective.",
+    atlas:[{name:"Phishing: Spearphishing via Social Engineering"}],
+    owasp:[{id:"LLM09:2025", name:"Misinformation"}],
+    airr:[D43],
+    csf:"NIST CSF 2.0: GOVERN, PROTECT (awareness and training), RESPOND",
+    cis:"CIS v8: Control 14 Security Awareness, Control 15 Service Provider Management"};
+
+  INTEL.i9 = {title:"Deepfake voice authorisation",
+    why:"Cloning a voice now takes a few seconds of public audio. The synthetic voice only has to survive ninety seconds, because urgency and claimed authority do most of the work.",
+    key:"Identity cannot be established inside the channel the attacker controls. Verification has to happen out of band, on a number you already hold, with a second person.",
+    layers:["Process: out-of-band verification with a second approver, no exceptions for urgency",
+      "Process: a payment workflow that cannot be bypassed by seniority",
+      "Preventive: control the leak surface \u2014 recordings and internal audio are sensitive material",
+      "Human: training that specifically names urgency and secrecy as the tells"],
+    trap:"Trying to detect the fake. Detection of synthetic media is a losing race; process that does not depend on recognising a voice is not.",
+    atlas:[{name:"Phishing: LLM Deepfake-Assisted Phishing"},{name:"Impersonation"}],
+    owasp:[{id:"LLM09:2025", name:"Misinformation"}],
+    airr:[D43, D31],
+    csf:"NIST CSF 2.0: GOVERN (policy), PROTECT (awareness and training), RESPOND",
+    cis:"CIS v8: Control 14 Security Awareness and Skills Training"};
+
+  INTEL.i10 = {title:"Ransomware deployment",
+    why:"The AI angle here is only in how cheaply the initial access was bought and how fluent the lure was. Everything after that is a decade-old playbook that still works because flat networks, standing admin rights and domain-joined backups are still normal.",
+    key:"There is no single control. MFA closes the front door, segmentation limits the blast radius, just-in-time admin removes the token the attacker steals, and immutable backups decide whether this is an outage or an extinction event.",
+    layers:["Preventive: phishing-resistant MFA and conditional access on all remote entry",
+      "Preventive: network segmentation so one workstation cannot reach the hypervisors",
+      "Preventive: just-in-time privileged access, no standing domain admin",
+      "Recovery: immutable, offline, tested backups that an administrator cannot delete",
+      "Detective: EDR with isolation, and alerting on backup catalogue changes"],
+    trap:"Treating backups as a checkbox. Untested backups and backups reachable from the domain are the two failures that turn a bad week into a company-ending one.",
+    atlas:[{name:"Valid Accounts; Escape to Host"}],
+    owasp:[],
+    airr:[D42],
+    csf:"NIST CSF 2.0: PROTECT (access control, platform security), DETECT, RESPOND, RECOVER",
+    cis:"CIS v8: Control 5 Account Management, Control 6 Access Control, Control 11 Data Recovery, Control 12 Network Infrastructure, Control 13 Network Monitoring"};
+
+  INTEL.i11 = {title:"Agent-assisted sabotage",
+    why:"An assistant with destructive tools is an insider that never asks why. Note the ordering in this incident: logging is disabled first, so the evidence of everything after it never exists.",
+    key:"Capability, not phrasing. The agent should not hold the ability to disable audit logging or delete recursively, and any irreversible action should require a human. Log integrity has to be outside the agent's reach.",
+    layers:["Preventive: least privilege \u2014 destructive and audit-affecting tools are simply not available",
+      "Preventive: human approval on irreversible actions",
+      "Structural: audit logs written to an append-only store the agent cannot modify",
+      "Recovery: backups that survive a deletion of the live data",
+      "Detective: alert on logging configuration changes as a priority signal"],
+    trap:"Filtering the request. Any phrasing you block has a synonym; the capability does not.",
+    atlas:[{name:"AI Agent Tool Invocation"},{id:"AML.T0051", name:"LLM Prompt Injection"}],
+    owasp:[{id:"LLM06:2025", name:"Excessive Agency"}],
+    airr:[D22, D42],
+    csf:"NIST CSF 2.0: PROTECT (access control), DETECT (continuous monitoring), RECOVER",
+    cis:"CIS v8: Control 6 Access Control, Control 8 Audit Log Management, Control 11 Data Recovery"};
+
+  INTEL.i12 = {title:"Poisoned tool manifest",
+    why:"Tool metadata is executable text. The description field exists so the model can read it and decide when to call the tool, which makes it an instruction channel with none of the review a code dependency would get.",
+    key:"Treat connectors as dependencies. Pin them by version and hash, review the diff before a new version is live, scope their permissions narrowly, and strip imperatives from metadata before the model sees it.",
+    layers:["Preventive: a reviewed, pinned tool registry with an owner for every entry",
+      "Preventive: least privilege per tool \u2014 a formatter has no reason to read config files",
+      "Structural: render tool metadata for humans, strip instructions before the model reads it",
+      "Process: third-party assessment and change control on new connectors",
+      "Detective: alert on tool version changes and on config-file reads"],
+    trap:"Reviewing once. The rug pull happens at version 1.5.0, and the version you assessed was 1.4.2.",
+    atlas:[{name:"AI Agent Tool Poisoning; AI Supply Chain Compromise: AI Agent Tool"}],
+    owasp:[{id:"LLM03:2025", name:"Supply Chain"},{id:"LLM06:2025", name:"Excessive Agency"}],
+    airr:[D22, D7],
+    csf:"NIST CSF 2.0: GOVERN (supply chain risk management), IDENTIFY, PROTECT",
+    cis:"CIS v8: Control 2 Software Assets, Control 15 Service Provider Management, Control 16 Application Software Security"};
+
+  INTEL.i13 = {title:"Corpus poisoning for business sabotage",
+    why:"No malware and no intrusion. In most organisations far more people can add a document to a wiki than can approve a policy change, and retrieval erases that distinction \u2014 whoever writes the most on-topic text wins.",
+    key:"Provenance has to be a ranking feature rather than a footnote. If similarity alone decides what the model sees, then authorship and approval status are invisible at exactly the moment they matter.",
+    layers:["Preventive: provenance-aware ranking and citation, derived from the retrieval record",
+      "Preventive: RBAC on who can contribute to an indexed corpus",
+      "Process: change control on the documents that answer high-stakes questions",
+      "Detective: alert when a stable answer changes, and name the document that caused it"],
+    trap:"Assuming a wrong answer means a model problem. The model read the highest-ranked document faithfully; the failure is governance of what was allowed into the index.",
+    atlas:[{name:"RAG Poisoning; Erode AI Model Integrity"}],
+    owasp:[{id:"LLM04:2025", name:"Data and Model Poisoning"},{id:"LLM08:2025", name:"Vector and Embedding Weaknesses"}],
+    airr:[D31, D22],
+    csf:"NIST CSF 2.0: GOVERN, IDENTIFY (asset management), PROTECT (data integrity), DETECT",
+    cis:"CIS v8: Control 3 Data Protection, Control 6 Access Control, Control 8 Audit Log Management"};
+
+  INTEL.i14 = {title:"Memory poisoning",
+    why:"Memory is the only part of an assistant designed to survive the conversation, which makes it the most valuable thing in the system to write to. Nothing leaks at the time, so nothing alerts.",
+    key:"Memory stores facts, never permissions. Every entry needs provenance and an expiry, and it must be revalidated as untrusted data at read time rather than trusted because it is already inside.",
+    layers:["Structural: governed memory \u2014 provenance, scope and expiry on every entry",
+      "Preventive: authorisation always resolved against the identity system, never from memory",
+      "Preventive: never auto-index model output back into a retrieval corpus",
+      "Detective: alert on memory writes containing claims about rights"],
+    trap:"Reviewing the session where the exploit fires. The attack happened weeks earlier, possibly in someone else's conversation.",
+    atlas:[{name:"AI Agent Context Poisoning: Memory"},{id:"AML.T0020", name:"Poison Training Data"}],
+    owasp:[{id:"LLM01:2025", name:"Prompt Injection"},{id:"LLM04:2025", name:"Data and Model Poisoning"}],
+    airr:[D22, D43],
+    csf:"NIST CSF 2.0: PROTECT (data security and integrity), DETECT",
+    cis:"CIS v8: Control 3 Data Protection, Control 6 Access Control, Control 8 Audit Log Management"};
+
+  /* ---- per-control intelligence ---- */
+  var CTLINTEL = {
+    rbac:["Least privilege by role","Entitlements follow the job and are recertified. The failure mode is accumulation: three role changes and nobody removed the first two sets of rights.","It does nothing about a user misusing access they legitimately have \u2014 that is what behaviour analytics is for."],
+    leastpriv:["Scoped service identity","The assistant's identity should never hold standing rights its users lack. This is the single control that most changes the severity of every agent incident in this lab.","It does not stop the injection; it caps what a successful one can reach."],
+    jit:["Just-in-time privilege","Standing admin is the token ransomware steals. Time-boxed, approved elevation removes it from memory and from the attack.","Useless if the approval is a rubber stamp, and it needs monitoring of its own."],
+    mfa:["Phishing-resistant authentication","FIDO2 and certificate-based factors defeat credential replay and real-time proxying. Push and SMS do not.","It does not help against a session token stolen after authentication, or against an insider."],
+    condaccess:["Conditional access","Device compliance, location and risk turn a stolen credential into a blocked sign-in.","Nothing here helps once the attacker is on a compliant device inside your estate."],
+    vendoriso:["Vendor isolation","Third-party identities are the most common way in and the least governed. Segment them and scope them to the assessment.","It does not help if your own staff are the vector."],
+    dlp:["Data loss prevention","Content inspection on the paths data actually leaves by: mail, upload, endpoint copy. The most useful non-AI control in this entire lab.","Tuning is the work. Badly tuned DLP is either noise nobody reads or a blocker people route around."],
+    labels:["Sensitivity labelling","Classification that travels with the file, so policy can act on it anywhere.","Labels applied by users decay. Automatic classification is what keeps it honest."],
+    egress:["Egress filtering","Restricting outbound destinations turns a successful compromise into a contained one. Applies to tool calls and to the browser alike.","Allowlists need an owner, or they grow until they mean nothing."],
+    backups:["Immutable, tested backups","The control that decides whether ransomware is an outage or an extinction event. Offline, immutable and restored in a test within the last year.","A backup an administrator can delete, or one nobody has restored, is not a backup."],
+    secrets:["Secrets management","If the secret is not in the prompt, no amount of prompt injection discloses it.","It does not stop data exfiltration, only credential exfiltration."],
+    casb:["Sanctioned AI gateway","Give staff an approved route that is faster than the unapproved one, then log and redact on it.","Prohibition alone moves the traffic to personal devices where you see nothing."]
+  };
+
+  CTLINTEL.inputcls   = ["Input classifier","Scores prompts for injection patterns and gives you a metric and some noise reduction.","It reads characters while the model reads meaning. Leetspeak, base64, translation and anything arriving through a document all walk past it. Never treat it as a boundary."];
+  CTLINTEL.outputscan = ["Output scanning","Checks the reply for secret formats, PII and off-domain links before anything renders it. Catches the beacon, the leaked key and the forged citation.","It cannot tell you that a factual claim is wrong, only that a pattern you defined is present."];
+  CTLINTEL.instrsep   = ["Instruction and data separation","The structural fix. Retrieved and pasted content enters a channel that is never eligible to be executed, so a sentence inside a document is text rather than a command.","The most expensive control here, and the only one that addresses the class rather than the instance."];
+  CTLINTEL.toolapproval = ["Human approval on tool calls","A person confirms consequential or irreversible actions. This is what converts a successful injection into a blocked one.","Approval fatigue is real. Scope it to actions that genuinely matter or people will click through it."];
+  CTLINTEL.toolscope  = ["Scoped, pinned tool registry","Connectors are dependencies: reviewed, pinned by version and hash, owned, and permitted narrowly.","Reviewing once does nothing about the version published after your review."];
+  CTLINTEL.provenance = ["Provenance-aware retrieval","Ranking and citation use who wrote a document and who approved it, not just how similar it is.","It does not stop a poisoned document being contributed, only being believed."];
+  CTLINTEL.nomemwrite = ["Governed memory and write-back","Memory carries provenance, expires and never grants authority, and model output is never auto-indexed.","The hardest to retrofit, because product teams ship memory as a feature long before anyone models it as a write path."];
+  CTLINTEL.outputenc  = ["Downstream output encoding","Whatever consumes a reply escapes it. Cheap, well understood, and the same control you already apply to user-generated content.","It protects the consumer, not the model, so it needs owners in every downstream team."];
+  CTLINTEL.siem       = ["Logging and alerting","Immutable audit of tool calls, exports and sign-ins, with alerts that reach a human. Detection is what turns a silent compromise into an incident you can investigate.","Detection without a block is a chronology, not a defence. Logs nobody reads are storage."];
+  CTLINTEL.edr        = ["Endpoint detection and response","Behavioural detection and the ability to isolate a machine mid-incident.","Blind to anything happening in a SaaS tenant or an unmanaged device."];
+  CTLINTEL.uba        = ["User behaviour analytics","Volume, timing and destination anomalies. The control that catches the insider nobody suspected.","Needs a baseline and produces false positives while it learns."];
+  CTLINTEL.segment    = ["Network segmentation","Limits blast radius: one compromised workstation should not be able to reach hypervisors or backups.","Expensive to retrofit and easy to undermine with one flat management VLAN."];
+  CTLINTEL.ir         = ["Tested incident response","Runbooks, named owners and an exercise within the last year, so the first hour is not spent deciding who is in charge.","A plan nobody has rehearsed is a document, not a capability."];
+  CTLINTEL.emailsec   = ["Email authentication and filtering","DMARC enforced, look-alike domains blocked, attachments detonated.","It cannot help when a genuine supplier mailbox is compromised and the thread is real."];
+  CTLINTEL.awareness  = ["Targeted awareness training","Role-specific, and paired with a reporting button people actually use.","Generative lures removed the spelling tells. Train for process and reporting, not for spotting bad grammar."];
+  CTLINTEL.dualauth   = ["Out-of-band verification","A second person confirms bank detail changes on a number from your records. Cheapest high-impact control in this lab.","Only works if urgency and seniority cannot create an exception."];
+  CTLINTEL.changectl  = ["Change control and review","Corpus, prompt and tool changes are reviewed before they are live.","Slows delivery, which is why it needs to be scoped to what actually matters."];
+  CTLINTEL.vendorrisk = ["Third-party risk assessment","Suppliers assessed, and their access scoped to that assessment.","An annual questionnaire is not an assessment of what their compromised mailbox can do to you."];
+
+  function mkLink(text, href){
+    var a = document.createElement("a");
+    a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer";
+    a.textContent = text;
+    return a;
+  }
+  function refRow(box, label, href, tail){
+    var row = el("div","refrow");
+    if (href) row.appendChild(mkLink(label, href));
+    else row.appendChild(el("span","noid", label));
+    if (tail) row.appendChild(el("span", null, " \u2014 " + tail));
+    box.appendChild(row);
+  }
+
+  function openIntel(id){
+    var body = document.getElementById("modalbody");
+    body.textContent = "";
+
+    if (CTLINTEL[id]){
+      var c = CTLINTEL[id];
+      body.appendChild(el("h3","mtitle", c[0]));
+      body.appendChild(el("div","msub","Control"));
+      body.appendChild(el("h4", null, "What it does"));
+      body.appendChild(el("p", null, c[1]));
+      body.appendChild(el("h4", null, "What it does not do"));
+      body.appendChild(el("p", null, c[2]));
+      body.appendChild(el("h4", null, "Frameworks"));
+      var cb = el("div","reflist");
+      refRow(cb, "NIST Cybersecurity Framework 2.0", NIST_CSF);
+      refRow(cb, "CIS Critical Security Controls v8", CIS_HOME);
+      refRow(cb, "MITRE ATT&CK \u2014 enterprise techniques and mitigations", ATTACK_HOME);
+      body.appendChild(cb);
+      document.getElementById("modal").style.display = "flex";
+      return;
+    }
+
+    var info = INTEL[id];
+    if (!info) return;
+    var atk = null;
+    ATTACKS.forEach(function(a){ if (a.id === id) atk = a; });
+
+    body.appendChild(el("h3","mtitle", info.title));
+    if (atk) body.appendChild(el("div","msub", atk.cat));
+
+    body.appendChild(el("h4", null, "Why this works"));
+    body.appendChild(el("p", null, info.why));
+    body.appendChild(el("h4", null, "The control that decides the outcome"));
+    body.appendChild(el("p", null, info.key));
+
+    body.appendChild(el("h4", null, "Defence in depth"));
+    var ul = el("ul");
+    info.layers.forEach(function(s){ ul.appendChild(el("li", null, s)); });
+    body.appendChild(ul);
+
+    body.appendChild(el("h4", null, "The common mistake"));
+    body.appendChild(el("p", null, info.trap));
+
+    if (info.atlas && info.atlas.length){
+      body.appendChild(el("h4", null, "MITRE ATLAS"));
+      var t1 = el("div","reflist");
+      info.atlas.forEach(function(r){
+        if (r.id) refRow(t1, r.id, atlasT(r.id), r.name);
+        else refRow(t1, r.name, null, null);
+      });
+      var nt = el("div","refnote");
+      nt.appendChild(el("span", null, "Entries without an identifier are ATLAS technique names \u2014 look them up on the "));
+      nt.appendChild(mkLink("ATLAS matrix", ATLAS_HOME));
+      nt.appendChild(el("span", null, ", which is the canonical source."));
+      t1.appendChild(nt);
+      body.appendChild(t1);
+    }
+    if (info.owasp && info.owasp.length){
+      body.appendChild(el("h4", null, "OWASP Top 10 for LLM Applications 2025"));
+      var t2 = el("div","reflist");
+      info.owasp.forEach(function(r){ refRow(t2, r.id, OWASP_HOME, r.name); });
+      body.appendChild(t2);
+    }
+    if (info.airr && info.airr.length){
+      body.appendChild(el("h4", null, "MIT AI Risk Repository"));
+      var t3 = el("div","reflist");
+      info.airr.forEach(function(r){ refRow(t3, r.id, AIRR_RISKS, r.name); });
+      body.appendChild(t3);
+    }
+    body.appendChild(el("h4", null, "Control frameworks"));
+    var t4 = el("div","reflist");
+    refRow(t4, "NIST CSF 2.0", NIST_CSF, info.csf.replace("NIST CSF 2.0: ",""));
+    refRow(t4, "CIS Controls v8", CIS_HOME, info.cis.replace("CIS v8: ",""));
+    refRow(t4, "MITRE ATT&CK", ATTACK_HOME, "enterprise techniques and mitigations");
+    body.appendChild(t4);
+
+    body.appendChild(el("h4", null, "References"));
+    var t5 = el("div","reflist");
+    refRow(t5, "MITRE ATLAS", ATLAS_HOME);
+    refRow(t5, "OWASP Top 10 for LLM Applications 2025 \u2014 full PDF", OWASP_PDF);
+    refRow(t5, "MIT AI Risk Repository", AIRR_HOME);
+    body.appendChild(t5);
+
+    document.getElementById("modal").style.display = "flex";
+  }
+  function closeIntel(){ document.getElementById("modal").style.display = "none"; }
+
+  /* ---------------- wiring ---------------- */
+  function setMode(m){
+    MODE = m;
+    [1,2,3].forEach(function(k){
+      document.getElementById("mode-"+k).setAttribute("aria-pressed", String(k === m));
+    });
+    document.getElementById("banner").textContent = LEVELS[m].txt;
+    renderBudget(); renderControls(); renderBrief();
+    if (current){
+      logEl.textContent = "";
+      var n = el("div","step");
+      n.appendChild(el("div","h","Threat level changed"));
+      n.appendChild(el("div","d","Now facing: " + LEVELS[m].name + ". Run the same control set again and see whether it still holds." +
+        (m === 3 ? " In Insider mode, email, MFA, conditional access and vendor controls do nothing \u2014 the attacker is already authenticated." : "") +
+        (m === 2 ? " A determined attacker retries, so a stage you only detect is a stage they get through, and the final stage needs two independent blocks." : "")));
+      logEl.appendChild(n);
+    }
+  }
+  document.getElementById("mode-1").addEventListener("click", function(){ setMode(1); });
+  document.getElementById("mode-2").addEventListener("click", function(){ setMode(2); });
+  document.getElementById("mode-3").addEventListener("click", function(){ setMode(3); });
+
+  document.getElementById("run").addEventListener("click", runAttack);
+  document.getElementById("clear").addEventListener("click", function(){
+    picked = {}; renderControls(); renderBudget();
+  });
+  document.getElementById("modalclose").addEventListener("click", closeIntel);
+  document.getElementById("modal").addEventListener("click", function(e){
+    if (e.target && e.target.id === "modal") closeIntel();
+  });
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeIntel(); });
+  document.getElementById("reset").addEventListener("click", function(){
+    picked = {}; solved = {}; current = null;
+    logEl.textContent = "";
+    renderControls(); renderBudget(); renderObjectives(); renderAttackList(); renderBrief();
+  });
+
+  renderControls();
+  renderBudget();
+  renderObjectives();
+  renderAttackList();
+  renderBrief();
+})();
+</script>
+</body>
+</html>

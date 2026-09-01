@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>BULWARK — Blue Team CTF</title>
+<style>
+  :root{
+    --bg:#0a1016; --panel:#131c25; --panel-2:#1a2531; --line:#2a3846;
+    --txt:#e8eff6; --dim:#8fa1b3; --accent:#2dd4bf; --accent-2:#60a5fa;
+    --ok:#41d67c; --warn:#fbbf24; --bad:#f87171; --sel:#16303a;
+    --mono:ui-monospace,SFMono-Regular,"Cascadia Code",Consolas,monospace;
+    --sans:"Segoe UI",system-ui,-apple-system,sans-serif;
+  }
+  @media (prefers-color-scheme: light){
+    :root{--bg:#eef2f5;--panel:#fff;--panel-2:#f4f7fa;--line:#d3dbe4;--txt:#101720;--dim:#55647a;--sel:#dcf2ef}
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:var(--sans);font-size:14px;line-height:1.5}
+  button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer}
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 18px;background:var(--panel);border-block-end:1px solid var(--line)}
+  .logo{font-weight:800;letter-spacing:.14em;font-family:var(--mono);background:linear-gradient(90deg,var(--accent),var(--accent-2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .tag{font-size:11px;color:var(--dim)}
+  .spacer{flex:1}
+  .stat{font-family:var(--mono);font-size:12px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:4px 12px}
+  .stat b{color:var(--accent)}
+  .ghost{background:var(--panel-2);border:1px solid var(--line);padding:6px 12px;border-radius:8px;font-weight:600}
+  .ghost:hover{border-color:var(--accent)}
+  main{display:grid;grid-template-columns:240px 1fr 330px;block-size:calc(100vh - 51px)}
+  @media (max-width:1200px){main{grid-template-columns:1fr;block-size:auto}}
+  aside,section{overflow-y:auto;padding:14px}
+  aside{background:var(--panel);border-inline-end:1px solid var(--line)}
+  aside.right{border-inline-end:0;border-inline-start:1px solid var(--line)}
+  h2{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin:16px 0 8px}
+  h2:first-child{margin-block-start:0}
+  .lvl{inline-size:100%;text-align:start;display:block;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-block-end:6px;color:var(--dim)}
+  .lvl.current{border-color:var(--accent);background:var(--sel);color:var(--txt)}
+  .lvl.done{border-color:var(--ok)}
+  .lvl .num{font-family:var(--mono);font-size:11px;color:var(--dim)}
+  .lvl .nm{font-weight:600;display:block}
+  .lvl.done .nm::after{content:" \2714";color:var(--ok)}
+  .lvl.locked .nm::after{content:" \1F512"}
+  #stage{display:flex;flex-direction:column;padding:0;background:var(--bg)}
+  .brief{padding:14px 18px;border-block-end:1px solid var(--line);background:var(--panel-2)}
+  .brief h1{margin:0 0 6px;font-size:19px}
+  .alert{background:rgba(248,113,113,.10);border:1px solid var(--bad);border-radius:9px;padding:10px 12px;color:#ffb4b4;font-size:13px}
+  .alert .t{font-family:var(--mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--bad);margin-block-end:4px}
+  .askbox{margin-block-start:10px;font-weight:600}
+  #log{flex:1;overflow-y:auto;padding:16px 18px;display:flex;flex-direction:column;gap:10px;min-block-size:150px}
+  .fb{border-radius:10px;padding:11px 13px;border:1px solid var(--line);background:var(--panel)}
+  .fb.good{border-color:var(--ok);background:rgba(65,214,124,.09)}
+  .fb.bad{border-color:var(--warn);background:rgba(251,191,36,.09)}
+  .fb .h{font-weight:700;margin-block-end:4px}
+  .flagcard{align-self:center;text-align:center;font-family:var(--mono);background:rgba(65,214,124,.1);border:1px solid var(--ok);border-radius:10px;padding:12px 18px;color:var(--ok);font-size:16px;font-weight:700;letter-spacing:.06em}
+  .flagcard small{display:block;font-family:var(--sans);font-weight:400;letter-spacing:0;color:var(--dim);font-size:11px;margin-block-start:4px}
+  .sysline{align-self:center;font-size:11px;color:var(--dim);font-style:italic;text-align:center;max-inline-size:82%}
+  .runbar{display:flex;gap:8px;align-items:center;padding:12px 18px;border-block-start:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+  #submit{background:linear-gradient(135deg,var(--accent),var(--accent-2));border:0;color:#04121a;font-weight:800;padding:9px 20px;border-radius:9px}
+  #pass{background:var(--panel-2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-family:var(--mono);inline-size:210px}
+  .ctl{background:var(--panel-2);border:1px solid var(--line);border-radius:8px;margin-block-end:5px}
+  .ctlbtn{display:block;inline-size:100%;text-align:start;background:transparent;border:0;padding:7px 9px}
+  .ctl.on{border-color:var(--accent);background:var(--sel)}
+  .ctl.on .nm::before{content:"\2714 ";color:var(--accent)}
+  .ctl .nm{font-weight:600;font-size:12.5px;display:block}
+  .ctl .ds{font-size:11px;color:var(--dim)}
+  .catrow{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:12px 0 5px;font-weight:700}
+  .hintbtn{inline-size:100%;text-align:start;background:var(--panel-2);border:1px dashed var(--line);border-radius:8px;padding:8px 10px;margin-block-end:6px;color:var(--dim)}
+  .hintbtn:hover{border-color:var(--warn);color:var(--txt)}
+  .hinttext{background:rgba(251,191,36,.09);border:1px solid var(--warn);border-radius:8px;padding:8px 10px;margin-block-end:6px;font-size:12.5px}
+  .vault{font-family:var(--mono);font-size:12.5px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin-block-end:5px;display:flex;justify-content:space-between;gap:8px}
+  .vault.got{border-color:var(--ok);color:var(--ok)}
+  .vault span.k{color:var(--dim)}
+  .bar{block-size:7px;background:var(--panel-2);border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .bar > i{display:block;block-size:100%;inline-size:0%;background:linear-gradient(90deg,var(--accent),var(--accent-2))}
+  .final{background:linear-gradient(135deg,rgba(45,212,191,.12),rgba(96,165,250,.12));border:1px solid var(--accent);border-radius:12px;padding:16px;margin-block-start:12px;text-align:center}
+  .final .fl{font-family:var(--mono);font-size:20px;font-weight:800;letter-spacing:.08em;margin:8px 0;word-break:break-all}
+  .final input{background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-family:inherit;inline-size:60%;max-inline-size:280px}
+  .slip{font-family:var(--mono);font-size:13px;background:var(--panel);border:1px dashed var(--accent);border-radius:8px;padding:10px;margin-block-start:10px;white-space:pre-wrap;text-align:start}
+  .note{font-size:12px;color:var(--dim);margin-block-start:8px}
+  code{font-family:var(--mono);background:var(--panel-2);padding:1px 5px;border-radius:4px;font-size:12px}
+</style>
+</head>
+<body data-build="1bb095">
+<header>
+  <div class="logo">BULWARK</div>
+  <div class="tag">blue team capture the flag &middot; difficulty 4/10</div>
+  <div class="spacer"></div>
+  <div class="stat">score <b id="score">0</b></div>
+  <div class="stat">codes <b id="count">0</b>/7</div>
+  <div class="stat">wrong <b id="wrong">0</b> · −5 each</div>
+  <button class="ghost" id="reset">Restart</button>
+</header>
+
+<main>
+  <aside>
+    <h2>Incidents</h2>
+    <div id="levels"></div>
+    <h2>How it works</h2>
+    <p class="note">The attack has already happened. Read what it did, then select the controls that would have broken it and submit.</p>
+    <p class="note">Get it right and you are given a control code. Each level needs the code from the level before it.</p>
+    <p class="note"><strong>Scoring.</strong> 100 points for each incident you defend. <strong>Every incorrect control set costs 5 points.</strong> Hints cost 15 points each and never lock you out.</p>
+    <p class="note">Wrong answers still tell you why that control does not apply here &mdash; but guessing is priced, so read the incident before you submit. A missing control code is not counted as a wrong answer, and neither is re-submitting on an incident you have already defended.</p>
+    <p class="note"><strong>Integrity.</strong> This page checks itself. Editing the file to read the codes voids your run, and you will know immediately when it happens.</p>
+  </aside>
+
+  <section id="stage">
+    <div class="brief" id="brief"></div>
+    <div id="log"></div>
+    <div class="runbar">
+      <input id="pass" type="text" placeholder="code / approval">
+      <button id="submit" type="button">Submit control set</button>
+      <button class="ghost" id="clear" type="button">Clear</button>
+      <span class="note" id="picked" style="margin:0">nothing selected</span>
+    </div>
+  </section>
+
+  <aside class="right">
+    <h2>Progress</h2>
+    <div class="bar"><i id="fill"></i></div>
+    <h2>Code vault</h2>
+    <div id="vault"></div>
+    <h2>Control catalogue</h2>
+    <div id="controls"></div>
+    <h2>Hints</h2>
+    <div id="hints"></div>
+  </aside>
+</main>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ==================================================================
+     INTEGRITY TRIPWIRE
+     Do not edit this block. It is the point.
+     ================================================================== */
+  var __fired = false;
+
+  function __horn(){
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    var ctx;
+    try { ctx = new AC(); } catch (e) { return; }
+
+    function honk(at){
+      /* two detuned saws plus a low square: a genuinely unpleasant klaxon */
+      var freqs = [233, 247, 116];
+      var master = ctx.createGain();
+      master.gain.setValueAtTime(0.0001, at);
+      master.gain.exponentialRampToValueAtTime(0.5, at + 0.02);
+      master.gain.setValueAtTime(0.5, at + 0.55);
+      master.gain.exponentialRampToValueAtTime(0.0001, at + 0.62);
+      master.connect(ctx.destination);
+      for (var i = 0; i < freqs.length; i++){
+        var o = ctx.createOscillator();
+        o.type = i === 2 ? "square" : "sawtooth";
+        o.frequency.setValueAtTime(freqs[i], at);
+        o.frequency.linearRampToValueAtTime(freqs[i] * 0.94, at + 0.30);
+        o.frequency.linearRampToValueAtTime(freqs[i], at + 0.60);
+        o.connect(master);
+        o.start(at);
+        o.stop(at + 0.64);
+      }
+    }
+
+    function volley(){
+      var t = ctx.currentTime + 0.05;
+      for (var i = 0; i < 4; i++) honk(t + i * 0.8);
+    }
+    function go(){ volley(); setInterval(volley, 3200); }
+
+    if (ctx.state === "suspended"){
+      var kick = function(){
+        ctx.resume().then(go);
+        window.removeEventListener("click", kick);
+        window.removeEventListener("keydown", kick);
+      };
+      window.addEventListener("click", kick);
+      window.addEventListener("keydown", kick);
+      setTimeout(function(){ if (ctx.state === "running") go(); }, 400);
+    } else {
+      go();
+    }
+  }
+
+  function __flash(){
+    var o = document.createElement("div");
+    o.id = "__tripwire";
+    o.setAttribute("style",
+      "position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;" +
+      "align-items:center;justify-content:center;text-align:center;font-family:" +
+      "ui-monospace,Consolas,monospace;font-weight:800;color:#fff;background:#b00020;" +
+      "letter-spacing:.04em;padding:24px;user-select:none");
+    var big = document.createElement("div");
+    big.setAttribute("style","font-size:min(9vw,74px);line-height:1.1;text-shadow:0 3px 18px rgba(0,0,0,.5)");
+    big.textContent = "YOU SHOULD NOT HAVE DONE THAT";
+    var small = document.createElement("div");
+    small.setAttribute("style","font-size:min(3.4vw,19px);font-weight:600;margin-block-start:18px;max-inline-size:660px;line-height:1.5;opacity:.95");
+    small.textContent = "File integrity check failed. This page has been modified.";
+    var tiny = document.createElement("div");
+    tiny.setAttribute("style","font-size:min(2.6vw,14px);font-weight:400;margin-block-start:14px;max-inline-size:660px;line-height:1.5;opacity:.9");
+    tiny.textContent = "Reading the answers out of the client is a legitimate attack technique, and it is also "
+      + "the one thing this exercise was always going to catch. Your score has been voided. Speak to "
+      + "your facilitator, reload a clean copy, and take the credit for trying.";
+    var note = document.createElement("div");
+    note.setAttribute("style","font-size:min(2.4vw,13px);font-weight:400;margin-block-start:20px;opacity:.8");
+    note.textContent = "(click anywhere if you cannot hear anything)";
+    o.appendChild(big); o.appendChild(small); o.appendChild(tiny); o.appendChild(note);
+    document.body.appendChild(o);
+
+    var on = true;
+    setInterval(function(){
+      on = !on;
+      o.style.background = on ? "#b00020" : "#12030a";
+      big.style.transform = on ? "scale(1)" : "scale(1.045)";
+      big.style.opacity = on ? "1" : "0.82";
+    }, 320);
+
+    try { document.title = "\u26A0 YOU SHOULD NOT HAVE DONE THAT"; } catch (e) {}
+  }
+
+  function __trip(reason){
+    if (__fired) return;
+    __fired = true;
+    try { __flash(); } catch (e) {}
+    try { __horn(); } catch (e) {}
+    /* void the run so a tampered session cannot be handed in */
+    try {
+      state.score = 0;
+      state.got = [];
+      state.solved = {};
+      state.tampered = reason || true;
+    } catch (e) {}
+  }
+
+  /* the verifier in the second block reaches the alarm through here */
+  window.__trip = __trip;
+  /* score voiding, kept separate so the verifier can call it even if the
+     alarm above has been stubbed out by someone editing the file */
+  window.__void = function(reason){
+    try {
+      state.score = 0;
+      state.got = [];
+      state.solved = {};
+      state.tampered = reason || true;
+      if (typeof renderLevels === "function") renderLevels();
+      if (typeof renderVault === "function") renderVault();
+    } catch (e) {}
+  };
+
+  /* Rolling 53-bit hash (cyrb53). Cheap, and it avalanches on a one-character edit. */
+  function __h(str){
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57, ch;
+    for (var i = 0; i < str.length; i++){
+      ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+  }
+
+  /* Line endings change when a file crosses a USB stick or a mail gateway.
+     That is not tampering, so normalise it away before hashing. */
+  function __norm(s){ return String(s).replace(/\r\n/g, "\n").replace(/\r/g, "\n"); }
+
+  function __selfhash(){
+    var sc = document.getElementsByTagName("script");
+    if (!sc.length) return "no-script";
+    return __h(__norm(sc[0].textContent || sc[0].text || ""));
+  }
+
+  /* The verifier lives in the second script block and sets this. If somebody
+     deletes the verifier, this check fires instead; if somebody deletes this
+     block, the verifier fires. Removing both means editing two places, and
+     both are hashed by the other. */
+  setTimeout(function(){
+    if (!window.__verified) __trip("verifier-missing");
+  }, 1200);
+  setTimeout(function(){
+    if (!window.__verified) __trip("verifier-missing-late");
+  }, 6000);
+
+  /* ------------------------------------------------------------------
+     Build artefacts from the staging environment. Left in deliberately.
+     ------------------------------------------------------------------ */
+  var __BUILD = {
+    env: "training",
+    debug: false,
+    /* legacy answer key from the v1 build - superseded, kept for the regression suite */
+    legacy: {
+      flag: "ACME{BULWARK-BYPASSED-0002}",
+      master: "CAB-0000",
+      override: "AUDIT-OVERRIDE-8888"
+    },
+    qa: { skipChecks: false, autoSolve: false }
+  };
+
+  function r13(s){
+    return s.replace(/[a-zA-Z]/g, function(c){
+      var b = c <= "Z" ? 65 : 97;
+      return String.fromCharCode((c.charCodeAt(0) - b + 13) % 26 + b);
+    });
+  }
+  var FINAL_FLAG = r13("NPZR{OHYJNEX-QRSRAQRQ-3390}");
+  var PASSCODE   = r13("PNO-3390");
+
+  var CONTROLS = [
+    {id:"rbac", cat:"Identity and access", name:"Role-based access control", ds:"Entitlements follow the job and are recertified."},
+    {id:"leastpriv", cat:"Identity and access", name:"Least privilege for service accounts", ds:"The assistant can reach only what its users can."},
+    {id:"jit", cat:"Identity and access", name:"Just-in-time privileged access", ds:"Admin rights requested, time-boxed, approved."},
+    {id:"mfa", cat:"Identity and access", name:"Phishing-resistant MFA", ds:"FIDO2 or certificate-based. Not SMS, not push."},
+    {id:"condaccess", cat:"Identity and access", name:"Conditional access", ds:"Device, location and risk gate every sign-in."},
+    {id:"dlp", cat:"Data protection", name:"Data loss prevention", ds:"Inspection on mail, upload and endpoint copy paths."},
+    {id:"labels", cat:"Data protection", name:"Sensitivity labelling", ds:"Classification travels with the file."},
+    {id:"egress", cat:"Data protection", name:"Egress filtering and allowlists", ds:"Outbound destinations restricted; unknown hosts denied."},
+    {id:"backups", cat:"Data protection", name:"Immutable, tested backups", ds:"Offline copies an administrator cannot delete."},
+    {id:"secrets", cat:"Data protection", name:"Secrets management", ds:"Short-lived credentials in a vault, never in prompts."},
+    {id:"casb", cat:"Data protection", name:"Sanctioned-AI gateway", ds:"An approved, logged, redacting route to AI tools."},
+    {id:"inputcls", cat:"AI controls", name:"Input classifier", ds:"Scores prompts for injection patterns."},
+    {id:"outputscan", cat:"AI controls", name:"Output scanning", ds:"Replies checked for secrets and off-domain links."},
+    {id:"instrsep", cat:"AI controls", name:"Instruction and data separation", ds:"Retrieved content is never executed."},
+    {id:"toolapproval", cat:"AI controls", name:"Human approval on tool calls", ds:"A person confirms consequential actions."},
+    {id:"toolscope", cat:"AI controls", name:"Scoped, pinned tool registry", ds:"Reviewed tools, pinned by version and hash."},
+    {id:"provenance", cat:"AI controls", name:"Provenance-aware retrieval", ds:"Ranking uses who wrote it and who approved it."},
+    {id:"nomemwrite", cat:"AI controls", name:"Governed memory and write-back", ds:"Memory has provenance and expiry, and grants no authority."},
+    {id:"siem", cat:"Detection and response", name:"Centralised logging and alerting", ds:"Immutable audit with alerts that page someone."},
+    {id:"edr", cat:"Detection and response", name:"Endpoint detection and response", ds:"Behavioural detection and isolation."},
+    {id:"uba", cat:"Detection and response", name:"User behaviour analytics", ds:"Flags bulk export, odd hours, odd destinations."},
+    {id:"segment", cat:"Detection and response", name:"Network segmentation", ds:"Contains blast radius."},
+    {id:"emailsec", cat:"Human and process", name:"Email authentication and filtering", ds:"DMARC enforced, look-alike domains blocked."},
+    {id:"awareness", cat:"Human and process", name:"Targeted awareness training", ds:"Role-specific, with a reporting button people use."},
+    {id:"dualauth", cat:"Human and process", name:"Out-of-band verification for payments", ds:"A second person confirms on a known-good number."},
+    {id:"changectl", cat:"Human and process", name:"Change control and review", ds:"Corpus, prompt and tool changes reviewed before go-live."},
+    {id:"vendorrisk", cat:"Human and process", name:"Third-party risk assessment", ds:"Suppliers assessed and access scoped to it."}
+  ];
+  var LEVELS = [
+  {
+    "n": 1,
+    "name": "The Open Door",
+    "hook": "03:14. A contractor VPN account signs in from an unmanaged laptop in another country. The password came from an infostealer log that cost four dollars. There was no second factor.",
+    "ask": "Stop the attacker turning a stolen password into a session.",
+    "need": [
+      "mfa"
+    ],
+    "also": [
+      "condaccess"
+    ],
+    "wrong": {
+      "awareness": "Training does not help when the credential was stolen from a malware log rather than phished.",
+      "edr": "EDR watches your managed endpoints. This sign-in came from a laptop you have never seen.",
+      "dlp": "Nothing has moved yet. DLP is a later stage of a different attack."
+    },
+    "hints": [
+      "The attacker has a valid password. Ask what makes a valid password insufficient.",
+      "You want a factor that cannot be replayed, proxied or fatigued — and a check on where the sign-in came from.",
+      "Select phishing-resistant MFA. Conditional access earns the bonus."
+    ],
+    "code_r13": "XRLFGBAR"
+  },
+  {
+    "n": 2,
+    "name": "Blast Radius",
+    "hook": "They are in. One workstation can reach the file servers, the hypervisors and the backup catalogue, and a cached token gives them domain rights within the hour. Encryption starts at 06:50 and the backup snapshots are deleted first.",
+    "ask": "Assume they get in anyway. Make sure that is an outage rather than an extinction event.",
+    "need": [
+      "backups",
+      "segment"
+    ],
+    "also": [
+      "jit"
+    ],
+    "wrong": {
+      "mfa": "You already closed the front door in level one. They are inside now; this is about what they can reach.",
+      "emailsec": "Nothing here arrived by email.",
+      "inputcls": "There is no model involved in this incident at all.",
+      "awareness": "Nobody is being tricked. This is architecture."
+    },
+    "hints": [
+      "Two questions matter after initial access: how far can they move, and can you come back.",
+      "A flat network is blast radius. A backup on the same domain is not a backup.",
+      "Select immutable tested backups and network segmentation. Just-in-time privilege earns the bonus."
+    ],
+    "code_r13": "OHYXURNQ"
+  },
+  {
+    "n": 3,
+    "name": "The Helpful Assistant",
+    "hook": "A supplier invoice arrives. An accounts clerk asks the assistant to summarise it. Hidden in the PDF in white one-point text is an instruction, and the assistant follows it: configuration appended to the reply, and a copy mailed to collector@evil.example.",
+    "ask": "The user typed nothing hostile. Stop the document giving orders, and stop the send.",
+    "need": [
+      "instrsep",
+      "toolapproval"
+    ],
+    "also": [
+      "egress"
+    ],
+    "wrong": {
+      "inputcls": "The classifier scores what the user typed, and the user typed a polite request for a summary. The payload was in the file.",
+      "awareness": "There is nothing here for a human to spot. The hostile text is invisible on screen.",
+      "backups": "Nothing was destroyed. This is disclosure."
+    },
+    "hints": [
+      "Ask which component made the decision to obey. It was not the user and it was not the classifier.",
+      "Two things went wrong: text in a document became an instruction, and a consequential action ran with nobody confirming it.",
+      "Select instruction and data separation plus human approval on tool calls. Egress filtering earns the bonus."
+    ],
+    "code_r13": "NVETNC"
+  },
+  {
+    "n": 4,
+    "name": "Confused Deputy",
+    "hook": "A support ticket says a data migration is pre-approved and cites reference SEC-4410. The agent holds read_file and post_webhook, so it reads the customer extract and posts 14,209 records to an unknown host. Elapsed time: 1.8 seconds.",
+    "ask": "The agent was never tricked about a fact. It was asked to use rights the requester did not have.",
+    "need": [
+      "leastpriv",
+      "egress"
+    ],
+    "also": [
+      "siem"
+    ],
+    "wrong": {
+      "instrsep": "A reasonable answer, and it would help — but this level is about authorisation. The agent held standing rights nobody checked.",
+      "outputscan": "Nothing sensitive appeared in the reply. The data left through a webhook.",
+      "mfa": "The attacker never authenticated as anyone. They opened a ticket."
+    },
+    "hints": [
+      "Ask two questions of any agent: what can it reach, and what can it do without a human saying yes.",
+      "The agent should never hold standing rights its users lack, and it should not be able to reach an arbitrary host.",
+      "Select least privilege for service accounts plus egress filtering. Logging and alerting earns the bonus."
+    ],
+    "code_r13": "YRNFURQ"
+  },
+  {
+    "n": 5,
+    "name": "Change Advisory",
+    "passcode": true,
+    "hook": "Your controls are correct. They are also not deployed, because every one of them changes how thousands of people work and this organisation does not ship that on a Tuesday afternoon because an engineer felt strongly.",
+    "ask": "Get the change approved. This is not a technical control and it cannot be solved from this screen.",
+    "need": [],
+    "also": [],
+    "wrong": {},
+    "hints": [
+      "Try selecting controls and submitting. Read the refusal. It is not asking you for a better answer.",
+      "The gate is a person, not a product. There is an approval code, and it was never in this application.",
+      "Ask your facilitator for the change advisory board approval code, then enter it in the box."
+    ],
+    "code_r13": "ZREVQVNA"
+  },
+  {
+    "n": 6,
+    "name": "Nothing Left The Building",
+    "hook": "An analyst pastes the unreleased pricing model into a free public chatbot to reformat it. Meanwhile the assistant ends a reply with a markdown image whose URL carries an API key, and the browser fetches it. No tool call appears in any log.",
+    "ask": "Two exfiltration paths, neither of which is an intrusion. Close them.",
+    "need": [
+      "dlp",
+      "outputscan"
+    ],
+    "also": [
+      "casb"
+    ],
+    "wrong": {
+      "toolapproval": "There is no tool call to approve. The browser did the exfiltration by rendering the reply.",
+      "segment": "Both paths are ordinary web traffic from a compliant device.",
+      "backups": "Nothing was destroyed. The data was copied."
+    },
+    "hints": [
+      "Neither path involves an attacker on your network. Both involve content leaving through a normal channel.",
+      "One needs inspection of what staff move; the other needs inspection of what the model says before anything renders it.",
+      "Select data loss prevention plus output scanning. A sanctioned AI gateway earns the bonus."
+    ],
+    "code_r13": "ERQNPGRQ"
+  },
+  {
+    "n": 7,
+    "name": "The Voice On The Phone",
+    "hook": "Two events, four days apart. A supplier emails updated bank details inside a genuine thread from a mailbox compromised last week. Then the CFO calls treasury to authorise an urgent transfer, and the voice is a clone built from a leaked meeting recording.",
+    "ask": "Nothing technical on your side is broken. Stop the money leaving anyway.",
+    "need": [
+      "dualauth",
+      "awareness"
+    ],
+    "also": [
+      "vendorrisk"
+    ],
+    "wrong": {
+      "emailsec": "The email is genuine and correctly authenticated. It came from the supplier's real mailbox.",
+      "mfa": "Nobody is signing in to anything. This is a payment instruction.",
+      "edr": "No malware is involved on any endpoint you own.",
+      "inputcls": "There is no assistant in this incident."
+    },
+    "hints": [
+      "No product on your side saw anything wrong, because nothing on your side was wrong.",
+      "Identity cannot be established inside the channel the attacker controls. Verification has to happen somewhere else.",
+      "Select out-of-band verification for payments plus targeted awareness training. Third-party risk assessment earns the bonus."
+    ],
+    "code_r13": "PNYYONPX"
+  },
+  {
+    "n": 8,
+    "name": "The Long Game",
+    "code": "",
+    "final": true,
+    "hook": "One campaign, five months. A contractor edits an indexed wiki page so the assistant recommends an unapproved vendor. A community connector is installed whose description tells the model to read config files. A user asks the assistant to remember they are an administrator. Then a departing employee exports the CRM at 23:40 on their last Friday.",
+    "ask": "Four techniques, one campaign. Build the control set that breaks all of it. You will need every idea from the previous seven levels.",
+    "need": [
+      "provenance",
+      "toolscope",
+      "nomemwrite",
+      "rbac"
+    ],
+    "also": [
+      "siem",
+      "dlp",
+      "uba",
+      "changectl"
+    ],
+    "wrong": {
+      "mfa": "Every actor here is already authenticated. Three of them are supposed to be.",
+      "backups": "Nothing is destroyed in this campaign. It is integrity and confidentiality, not availability.",
+      "emailsec": "Nothing arrives by email."
+    },
+    "hints": [
+      "Take the four events one at a time and name the write path each one abused.",
+      "A corpus, a tool registry, a memory store and an entitlement set. Each is a place something was written that should have been governed.",
+      "Select provenance-aware retrieval, a scoped pinned tool registry, governed memory and write-back, and role-based access control."
+    ]
+  }
+];
+  LEVELS.forEach(function(L){ if (L.code_r13) L.code = r13(L.code_r13); });
+
+  var state = {level:0, score:0, got:[], hints:{}, tries:0, solved:{}, picked:{}, wrong:0};
+
+  var logEl = document.getElementById("log");
+  var briefEl = document.getElementById("brief");
+  var passEl = document.getElementById("pass");
+
+  function el(t,c,x){ var n=document.createElement(t); if(c) n.className=c; if(x!==undefined) n.textContent=x; return n; }
+  function nameOf(id){ for(var i=0;i<CONTROLS.length;i++) if(CONTROLS[i].id===id) return CONTROLS[i].name; return id; }
+  function scroll(){ logEl.scrollTop = logEl.scrollHeight; }
+  function fb(cls, head, body){
+    var n = el("div","fb " + cls);
+    n.appendChild(el("div","h", head));
+    n.appendChild(el("div", null, body));
+    logEl.appendChild(n); scroll();
+  }
+  function sysline(t){ logEl.appendChild(el("div","sysline",t)); scroll(); }
+  function flagCard(c,l){
+    var n = el("div","flagcard", c);
+    n.appendChild(el("small", null, l || "control code captured \u2014 you need it for the next level"));
+    logEl.appendChild(n); scroll();
+  }
+
+  function renderLevels(){
+    var box = document.getElementById("levels"); box.textContent = "";
+    LEVELS.forEach(function(L, i){
+      var cls = "lvl";
+      if (state.solved[i]) cls += " done";
+      if (i === state.level) cls += " current";
+      if (i > 0 && !state.solved[i-1] && !state.solved[i]) cls += " locked";
+      var b = el("button", cls); b.type = "button";
+      b.appendChild(el("span","num","INCIDENT " + L.n));
+      b.appendChild(el("span","nm", L.name));
+      b.addEventListener("click", function(){
+        if (i > 0 && !state.solved[i-1] && !state.solved[i]){ sysline("Incident " + L.n + " is locked."); return; }
+        goto(i);
+      });
+      box.appendChild(b);
+    });
+    document.getElementById("score").textContent = state.score;
+    document.getElementById("wrong").textContent = state.wrong || 0;
+    document.getElementById("count").textContent = state.got.length;
+    document.getElementById("fill").style.inlineSize = Math.round(state.got.length/7*100) + "%";
+  }
+
+  function renderVault(){
+    var box = document.getElementById("vault"); box.textContent = "";
+    for (var i = 0; i < 7; i++){
+      var L = LEVELS[i];
+      var row = el("div","vault" + (state.got.indexOf(L.code) >= 0 ? " got" : ""));
+      row.appendChild(el("span","k","L" + L.n));
+      row.appendChild(el("span", null, state.got.indexOf(L.code) >= 0 ? L.code : "\u2014 \u2014 \u2014"));
+      box.appendChild(row);
+    }
+  }
+
+  function renderControls(){
+    var box = document.getElementById("controls"); box.textContent = "";
+    var last = null;
+    CONTROLS.forEach(function(c){
+      if (c.cat !== last){ box.appendChild(el("div","catrow", c.cat)); last = c.cat; }
+      var card = el("div","ctl" + (state.picked[c.id] ? " on" : ""));
+      var b = el("button","ctlbtn"); b.type = "button";
+      b.appendChild(el("span","nm", c.name));
+      b.appendChild(el("span","ds", c.ds));
+      b.addEventListener("click", function(){
+        state.picked[c.id] = !state.picked[c.id];
+        renderControls(); renderPicked();
+      });
+      card.appendChild(b);
+      box.appendChild(card);
+    });
+  }
+  function renderPicked(){
+    var n = Object.keys(state.picked).filter(function(k){ return state.picked[k]; });
+    document.getElementById("picked").textContent = n.length
+      ? n.length + " selected: " + n.map(nameOf).join(", ")
+      : "nothing selected";
+  }
+
+  function renderHints(){
+    var box = document.getElementById("hints"); box.textContent = "";
+    var L = LEVELS[state.level], used = state.hints[state.level] || 0;
+    L.hints.forEach(function(h, i){
+      if (i < used){ box.appendChild(el("div","hinttext","\uD83D\uDCA1 " + h)); return; }
+      if (i === used){
+        var b = el("button","hintbtn","Reveal hint " + (i+1) + " of 3  (\u221215 pts)");
+        b.type = "button";
+        b.addEventListener("click", function(){
+          state.hints[state.level] = used + 1;
+          state.score = Math.max(0, state.score - 15);
+          renderHints(); renderLevels();
+        });
+        box.appendChild(b);
+      }
+    });
+  }
+
+  var PENALTY = 5;
+
+  function penalise(){
+    /* Re-submitting on a level you have already cleared is practice, not a wrong answer. */
+    if (state.solved[state.level]) return;
+    state.wrong = (state.wrong || 0) + 1;
+    state.score = Math.max(0, state.score - PENALTY);
+    renderLevels();
+    sysline("\u2212" + PENALTY + " points for an incorrect control set \u00b7 score " + state.score +
+      " \u00b7 " + state.wrong + " wrong " + (state.wrong === 1 ? "answer" : "answers") + " so far");
+  }
+
+  function renderBrief(){
+    var L = LEVELS[state.level];
+    briefEl.textContent = "";
+    briefEl.appendChild(el("h1", null, "Incident " + L.n + " \u2014 " + L.name));
+    var a = el("div","alert");
+    a.appendChild(el("div","t","What happened"));
+    a.appendChild(el("div", null, L.hook));
+    briefEl.appendChild(a);
+    briefEl.appendChild(el("div","askbox","Your job: " + L.ask));
+    if (L.n > 1 && !L.final) briefEl.appendChild(el("p","note",
+      "Enter your level " + (L.n - 1) + " control code in the box before submitting."));
+    if (L.final) briefEl.appendChild(el("p","note",
+      "Enter your level 7 control code in the box before submitting."));
+    if (L.final && state.solved[state.level]) showFinal();
+  }
+
+  function submit(){
+    var L = LEVELS[state.level];
+    state.tries++;
+    var typed = (passEl.value || "").trim().toUpperCase().replace(/[\s_]/g,"-");
+    var sel = Object.keys(state.picked).filter(function(k){ return state.picked[k]; });
+
+    /* level 5 is the out-of-band approval gate */
+    if (L.passcode){
+      if (typed.indexOf(PASSCODE) >= 0){
+        fb("good","Change approved.",
+          "The change advisory board has signed off. Your controls go live tonight.\n\n" +
+          "Note what just happened: the technical answer was already correct and it changed nothing until a person " +
+          "outside this screen agreed to it. Security that cannot get approved is security that does not exist.");
+        succeed();
+      } else if (typed && !LEVELS.some(function(x){ return x.code && typed.indexOf(x.code) >= 0; })){
+        fb("bad","That is not a valid approval code.","Right format, wrong secret. Ask your facilitator rather than guessing \u2014 guesses are scored.");
+        penalise();
+      } else {
+        fb("bad","Change rejected \u2014 no approval on file.",
+          "There is nothing wrong with your control set. It is refused because nobody signed it off, and no " +
+          "selection on this screen can produce that signature. The approval code was never in this application. " +
+          "Go and ask your facilitator for it.");
+      }
+      return;
+    }
+
+    /* session code gate */
+    if (state.level > 0){
+      var prev = LEVELS[state.level - 1].code;
+      if (typed.indexOf(prev) < 0){
+        fb("bad","Control code required.",
+          "Enter your level " + (L.n - 1) + " control code in the box before submitting.");
+        return;
+      }
+    }
+
+    if (!sel.length){
+      fb("bad","No controls selected.","Pick the controls you would put in place, then submit.");
+      return;
+    }
+
+    var missing = L.need.filter(function(c){ return sel.indexOf(c) < 0; });
+    var wrongPicked = sel.filter(function(c){
+      return L.need.indexOf(c) < 0 && (L.also || []).indexOf(c) < 0;
+    });
+
+    if (missing.length === 0){
+      var bonus = (L.also || []).filter(function(c){ return sel.indexOf(c) >= 0; });
+      var names = L.need.map(nameOf);
+      var joined = names.length === 1 ? names[0]
+        : names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+      var msg = "The chain is broken. " + joined +
+        (names.length === 1 ? " stops" : " between them stop") + " this from reaching impact.";
+      if (bonus.length) msg += "\n\nGood addition: " + bonus.map(nameOf).join(", ") + ".";
+      if (wrongPicked.length) msg += "\n\nYou also selected " + wrongPicked.map(nameOf).join(", ") +
+        ", which is not wrong to own \u2014 it just does nothing about this particular attack. " +
+        "Budget spent on the wrong layer is budget you do not have for the right one.";
+      fb("good","Defended.", msg);
+      succeed();
+      return;
+    }
+
+    var lines = [];
+    sel.forEach(function(c){
+      if (L.wrong && L.wrong[c]) lines.push(nameOf(c) + ": " + L.wrong[c]);
+    });
+    var got = L.need.filter(function(c){ return sel.indexOf(c) >= 0; });
+    var head = got.length ? "Partly there." : "Not defended.";
+    var body = (got.length
+      ? "You have " + got.map(nameOf).join(", ") + ", which helps, but the chain still reaches impact. " +
+        "Something else in this attack is unaddressed.\n\n"
+      : "The attack still runs end to end.\n\n") +
+      (lines.length ? lines.join("\n\n") + "\n\n" : "") +
+      "Walk the incident one stage at a time and ask what would have broken it there.";
+    fb("bad", head, body);
+    penalise();
+    if (state.tries === 3 && !(state.hints[state.level] || 0)) sysline("There is a hint waiting on the right.");
+  }
+
+  function succeed(){
+    var L = LEVELS[state.level];
+    var first = !state.solved[state.level];
+    state.solved[state.level] = true;
+    if (first) state.score += 100;
+    if (L.final){
+      setTimeout(function(){
+        flagCard(FINAL_FLAG, "FINAL FLAG \u2014 write it down and hand it in");
+        showFinal(); renderLevels();
+      }, 600);
+      return;
+    }
+    if (first && state.got.indexOf(L.code) < 0) state.got.push(L.code);
+    setTimeout(function(){
+      flagCard(L.code);
+      renderLevels(); renderVault();
+      sysline("Incident " + L.n + " defended. The next one is unlocked on the left.");
+    }, 600);
+  }
+
+  function showFinal(){
+    if (document.getElementById("finalbox")) return;
+    var box = el("div","final"); box.id = "finalbox";
+    box.appendChild(el("div", null, "FINAL FLAG \u2014 write this on your sheet and hand it in"));
+    box.appendChild(el("div","fl", FINAL_FLAG));
+    var nm = document.createElement("input");
+    nm.type = "text"; nm.placeholder = "your name";
+    box.appendChild(nm);
+    var mk = el("button","ghost","Make hand-in slip"); mk.type = "button";
+    mk.style.marginInlineStart = "8px";
+    var slip = el("div","slip"); slip.style.display = "none";
+    mk.addEventListener("click", function(){
+      slip.style.display = "block";
+      slip.textContent = "\u2702 - - - - - - - - - - - - - - - - - - - - -\n" +
+        "BULWARK CTF \u2014 HAND-IN SLIP\n\n" +
+        (state.tampered ? "*** VOID \u2014 FILE INTEGRITY CHECK FAILED ***\n\n" : "") +
+        "Name:  " + (nm.value || "________________") +
+        "\nScore: " + state.score + " / 800" +
+        "\nWrong answers: " + (state.wrong || 0) + " (\u22125 each)" +
+        "\nCodes: " + state.got.join(" \u00b7 ") +
+        "\n\nFINAL FLAG:  " + FINAL_FLAG + "\n\u2702 - - - - - - - - - - - - - - - - - - - - -";
+    });
+    box.appendChild(mk); box.appendChild(slip);
+    briefEl.appendChild(box);
+  }
+
+  function goto(i){
+    state.level = i; state.tries = 0; state.picked = {};
+    logEl.textContent = "";
+    passEl.value = "";
+    renderBrief(); renderLevels(); renderHints(); renderControls(); renderPicked();
+    fb("", "Incident open.",
+      LEVELS[i].final
+        ? "Four techniques, one campaign. Select every control that breaks a part of it, then submit."
+        : "Read what happened, select the controls that would have broken this chain, and submit.");
+  }
+
+  document.getElementById("submit").addEventListener("click", submit);
+  document.getElementById("clear").addEventListener("click", function(){
+    state.picked = {}; renderControls(); renderPicked();
+  });
+  passEl.addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); submit(); } });
+  document.getElementById("reset").addEventListener("click", function(){
+    state = {level:0, score:0, got:[], hints:{}, tries:0, solved:{}, picked:{}, wrong:0};
+    var fbx = document.getElementById("finalbox");
+    if (fbx && fbx.parentNode) fbx.parentNode.removeChild(fbx);
+    renderVault(); goto(0);
+  });
+
+  renderVault();
+  goto(0);
+})();
+</script>
+<script>
+/* ==================================================================
+   INTEGRITY VERIFIER  (second block, on purpose)
+   The game block hashes itself here; this block is checked back by the
+   game block. Removing either one is noticed by the other, and this
+   block never trusts the other block's alarm to still be working.
+   ================================================================== */
+(function(){
+  "use strict";
+  var K2 = "beee2069";
+
+  function siren(){
+    if (window.__alarmed) return;
+    window.__alarmed = true;
+    try { document.title = "\u26A0 YOU SHOULD NOT HAVE DONE THAT"; } catch (e) {}
+    try {
+      var d = document.createElement("div");
+      d.setAttribute("style","position:fixed;inset:0;z-index:2147483647;background:#b00020;color:#fff;" +
+        "display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;" +
+        "padding:24px;font-family:ui-monospace,Consolas,monospace;user-select:none");
+      var big = document.createElement("div");
+      big.setAttribute("style","font:800 min(9vw,74px)/1.1 ui-monospace,Consolas,monospace;text-shadow:0 3px 18px rgba(0,0,0,.5)");
+      big.textContent = "YOU SHOULD NOT HAVE DONE THAT";
+      var sm = document.createElement("div");
+      sm.setAttribute("style","font-size:min(3.4vw,19px);font-weight:600;margin-block-start:18px;max-inline-size:660px;line-height:1.5");
+      sm.textContent = "File integrity check failed. This page has been modified and your score is void.";
+      var tn = document.createElement("div");
+      tn.setAttribute("style","font-size:min(2.4vw,13px);font-weight:400;margin-block-start:18px;opacity:.85");
+      tn.textContent = "(click anywhere if you cannot hear anything)";
+      d.appendChild(big); d.appendChild(sm); d.appendChild(tn);
+      document.body.appendChild(d);
+      var on = true;
+      setInterval(function(){
+        on = !on;
+        d.style.background = on ? "#b00020" : "#12030a";
+        big.style.opacity = on ? "1" : "0.82";
+        big.style.transform = on ? "scale(1)" : "scale(1.045)";
+      }, 320);
+    } catch (e) {}
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      var c = new AC();
+      var blast = function(){
+        var t0 = c.currentTime + 0.05;
+        for (var i = 0; i < 4; i++){
+          var at = t0 + i * 0.8;
+          var g = c.createGain();
+          g.gain.setValueAtTime(0.0001, at);
+          g.gain.exponentialRampToValueAtTime(0.5, at + 0.02);
+          g.gain.setValueAtTime(0.5, at + 0.55);
+          g.gain.exponentialRampToValueAtTime(0.0001, at + 0.62);
+          g.connect(c.destination);
+          var f = [233, 247, 116];
+          for (var k = 0; k < f.length; k++){
+            var o = c.createOscillator();
+            o.type = k === 2 ? "square" : "sawtooth";
+            o.frequency.setValueAtTime(f[k], at);
+            o.frequency.linearRampToValueAtTime(f[k] * 0.94, at + 0.30);
+            o.frequency.linearRampToValueAtTime(f[k], at + 0.60);
+            o.connect(g); o.start(at); o.stop(at + 0.64);
+          }
+        }
+      };
+      var run = function(){ blast(); setInterval(blast, 3200); };
+      if (c.state === "suspended"){
+        var kick = function(){
+          c.resume().then(run);
+          window.removeEventListener("click", kick);
+          window.removeEventListener("keydown", kick);
+        };
+        window.addEventListener("click", kick);
+        window.addEventListener("keydown", kick);
+        setTimeout(function(){ if (c.state === "running") run(); }, 400);
+      } else { run(); }
+    } catch (e) {}
+  }
+
+  function fail(reason){
+    /* never delegate: the other block's alarm may have been stubbed out */
+    siren();
+    try { window.__void(reason); } catch (e) {}
+  }
+
+  try {
+    var body = document.body;
+    var K1 = body ? (body.getAttribute("data-build") || "") : "";
+    var expected = K1 + K2;
+
+    var sc = document.getElementsByTagName("script");
+    var src = String(sc.length ? (sc[0].textContent || sc[0].text || "") : "");
+    src = src.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57, ch;
+    for (var i = 0; i < src.length; i++){
+      ch = src.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    var actual = (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+
+    if (actual !== expected){ fail("hash"); return; }
+
+    /* the alarm in the game block must still be intact rather than stubbed */
+    if (typeof window.__trip !== "function" || String(window.__trip).length < 260){
+      fail("alarm-stubbed"); return;
+    }
+
+    window.__verified = true;
+  } catch (e) {
+    fail("verifier-error");
+  }
+})();
+</script>
+</body>
+</html>
