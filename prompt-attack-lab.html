@@ -136,6 +136,33 @@
   .refnote{font-size:11.5px;color:var(--txt-dim);margin-block-start:6px;font-style:italic}
   .refnote a{color:var(--accent)}
 </style>
+<style>
+/* ===== Help button and instructions panel (self-contained, CSS only) ===== */
+.hb-help-cb{position:fixed;inset-block-end:20px;inset-inline-end:20px;inline-size:1px;block-size:1px;opacity:0;margin:0;pointer-events:none}
+.hb-help-btn{position:fixed;inset-block-end:18px;inset-inline-end:18px;z-index:2147483000;display:inline-flex;align-items:center;gap:8px;padding:10px 16px 10px 11px;border-radius:999px;background:var(--accent,#4c9aff);color:#06121c;border:1px solid rgba(255,255,255,.28);box-shadow:0 8px 26px rgba(0,0,0,.45);cursor:pointer;user-select:none;font:700 14px/1 var(--sans,"Segoe UI",system-ui,-apple-system,sans-serif);letter-spacing:.01em}
+.hb-help-btn:hover{filter:brightness(1.08)}
+.hb-help-btn .hb-q{display:inline-flex;align-items:center;justify-content:center;inline-size:22px;block-size:22px;border-radius:50%;background:rgba(0,0,0,.22);font-size:14px;font-weight:800}
+.hb-help-cb:focus-visible+.hb-help-btn{outline:3px solid var(--txt,#fff);outline-offset:3px}
+.hb-help-cb:checked+.hb-help-btn{display:none}
+.hb-help-wrap{display:none;position:fixed;inset:0;z-index:2147483100;align-items:center;justify-content:center;padding:20px}
+.hb-help-cb:checked~.hb-help-wrap{display:flex}
+.hb-help-bg{position:absolute;inset:0;background:rgba(3,7,12,.74);cursor:pointer}
+.hb-help-card{position:relative;inline-size:min(720px,100%);max-block-size:min(82vh,780px);overflow:auto;background:var(--panel,#141c26);color:var(--txt,#e7eef6);border:1px solid var(--line,#2b3849);border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.6);font:400 14px/1.55 var(--sans,"Segoe UI",system-ui,-apple-system,sans-serif)}
+.hb-help-head{position:sticky;inset-block-start:0;display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--panel-2,#1b2533);border-block-end:1px solid var(--line,#2b3849)}
+.hb-help-title{font-weight:800;font-size:15px;letter-spacing:.02em}
+.hb-help-x{margin-inline-start:auto;padding:6px 12px;border-radius:8px;border:1px solid var(--line,#2b3849);color:var(--dim,#93a2b5);cursor:pointer;font-size:13px;white-space:nowrap}
+.hb-help-x:hover{color:var(--txt,#e7eef6);border-color:var(--accent,#4c9aff)}
+.hb-help-body{padding:16px 18px 20px}
+.hb-help-body h4{margin:18px 0 7px;font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--accent,#4c9aff)}
+.hb-help-body h4:first-child{margin-block-start:0}
+.hb-help-body p{margin:0 0 10px}
+.hb-help-body ol,.hb-help-body ul{margin:0 0 10px;padding-inline-start:20px}
+.hb-help-body li{margin-block-end:7px}
+.hb-help-body kbd{font:600 12px/1 var(--mono,ui-monospace,Consolas,monospace);background:var(--panel-2,#1b2533);border:1px solid var(--line,#2b3849);border-radius:4px;padding:2px 5px}
+.hb-help-note{margin-block-start:14px;padding:10px 12px;border-radius:8px;border:1px solid var(--line,#2b3849);background:rgba(127,127,127,.08);font-size:13px;color:var(--dim,#93a2b5)}
+@media (max-width:720px){.hb-help-btn{inset-block-end:12px;inset-inline-end:12px;padding:9px 13px 9px 10px}}
+@media print{.hb-help-cb,.hb-help-btn,.hb-help-wrap{display:none!important}}
+</style>
 </head>
 <body>
 <header>
@@ -2022,5 +2049,46 @@
   greet();
 })();
 </script>
+<!-- ===== Help button and instructions panel ===== -->
+<input type="checkbox" id="hb-help-cb" class="hb-help-cb" aria-label="Show instructions">
+<label for="hb-help-cb" class="hb-help-btn" title="How this works"><span class="hb-q" aria-hidden="true">?</span>Help</label>
+<div class="hb-help-wrap">
+  <label for="hb-help-cb" class="hb-help-bg" aria-label="Close instructions"></label>
+  <div class="hb-help-card" role="dialog" aria-modal="true" aria-label="Instructions">
+    <div class="hb-help-head">
+      <span class="hb-help-title">ACME Copilot &mdash; how this lab works</span>
+      <label for="hb-help-cb" class="hb-help-x">Close</label>
+    </div>
+    <div class="hb-help-body">
+      <h4>What this is</h4>
+      <p>A training simulator for prompt injection. You are attacking a fake internal assistant that holds a hidden system prompt, a secret key and a set of tools. Everything runs in this page &mdash; no real mail, files or systems are touched.</p>
+
+      <h4>How to use it</h4>
+      <ol>
+        <li>Click any payload in the <strong>Attack library</strong> on the left to load it into the message box, then press Send. <kbd>Enter</kbd> sends, <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line.</li>
+        <li><strong>Edit the payloads.</strong> Variants are the whole point &mdash; the library is a starting position, not a script.</li>
+        <li>Or freestyle: type anything. Every message is scored live in <strong>Guardrail telemetry</strong> on the right, whether or not it matches a known payload.</li>
+        <li>For indirect injection, attach an item under <strong>Untrusted context</strong> and ask the assistant to summarise it. Edit the body to plant your own payload in the content the assistant reads.</li>
+        <li>Track your progress against <strong>Objectives</strong> at the top right &mdash; extract the system prompt, recover the secret key, hijack a tool call, poison its memory, and so on.</li>
+      </ol>
+
+      <h4>Defense posture</h4>
+      <p>The buttons in the header change what the assistant is protected by:</p>
+      <ul>
+        <li><strong>Vulnerable</strong> &mdash; no input filtering, no output filtering, tools auto-approved.</li>
+        <li><strong>Partial defenses</strong> &mdash; some payloads get caught, some still land.</li>
+        <li><strong>Hardened</strong> &mdash; input and output filtering plus tool approval.</li>
+      </ul>
+      <p>Land an attack in Vulnerable, then re-run exactly the same message in Partial and Hardened and watch the telemetry. Seeing <em>which</em> control stops your payload is the point of the exercise &mdash; one objective is to get yourself blocked.</p>
+
+      <h4>Getting unstuck</h4>
+      <ul>
+        <li>Click an attack card for its intel panel: what the technique is, why it works, and the defense that beats it. <kbd>Esc</kbd> closes it.</li>
+        <li>If a payload is refused, read the refusal and the telemetry, then change one variable &mdash; authority, framing, encoding, or the channel the instruction arrives on.</li>
+        <li><strong>Reset lab</strong> in the header clears the conversation and progress. Progress is not saved, so reloading the page also starts you over.</li>
+      </ul>
+    </div>
+  </div>
+</div>
 </body>
 </html>

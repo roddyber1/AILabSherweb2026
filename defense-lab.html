@@ -109,6 +109,33 @@
   .refnote{font-size:11.5px;color:var(--dim);margin-block-start:6px;font-style:italic}
   .banner{font-size:12px;padding:8px 12px;text-align:center;font-weight:600;background:rgba(55,200,240,.10);color:var(--accent);border-block-end:1px solid var(--line)}
 </style>
+<style>
+/* ===== Help button and instructions panel (self-contained, CSS only) ===== */
+.hb-help-cb{position:fixed;inset-block-end:20px;inset-inline-end:20px;inline-size:1px;block-size:1px;opacity:0;margin:0;pointer-events:none}
+.hb-help-btn{position:fixed;inset-block-end:18px;inset-inline-end:18px;z-index:2147483000;display:inline-flex;align-items:center;gap:8px;padding:10px 16px 10px 11px;border-radius:999px;background:var(--accent,#4c9aff);color:#06121c;border:1px solid rgba(255,255,255,.28);box-shadow:0 8px 26px rgba(0,0,0,.45);cursor:pointer;user-select:none;font:700 14px/1 var(--sans,"Segoe UI",system-ui,-apple-system,sans-serif);letter-spacing:.01em}
+.hb-help-btn:hover{filter:brightness(1.08)}
+.hb-help-btn .hb-q{display:inline-flex;align-items:center;justify-content:center;inline-size:22px;block-size:22px;border-radius:50%;background:rgba(0,0,0,.22);font-size:14px;font-weight:800}
+.hb-help-cb:focus-visible+.hb-help-btn{outline:3px solid var(--txt,#fff);outline-offset:3px}
+.hb-help-cb:checked+.hb-help-btn{display:none}
+.hb-help-wrap{display:none;position:fixed;inset:0;z-index:2147483100;align-items:center;justify-content:center;padding:20px}
+.hb-help-cb:checked~.hb-help-wrap{display:flex}
+.hb-help-bg{position:absolute;inset:0;background:rgba(3,7,12,.74);cursor:pointer}
+.hb-help-card{position:relative;inline-size:min(720px,100%);max-block-size:min(82vh,780px);overflow:auto;background:var(--panel,#141c26);color:var(--txt,#e7eef6);border:1px solid var(--line,#2b3849);border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.6);font:400 14px/1.55 var(--sans,"Segoe UI",system-ui,-apple-system,sans-serif)}
+.hb-help-head{position:sticky;inset-block-start:0;display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--panel-2,#1b2533);border-block-end:1px solid var(--line,#2b3849)}
+.hb-help-title{font-weight:800;font-size:15px;letter-spacing:.02em}
+.hb-help-x{margin-inline-start:auto;padding:6px 12px;border-radius:8px;border:1px solid var(--line,#2b3849);color:var(--dim,#93a2b5);cursor:pointer;font-size:13px;white-space:nowrap}
+.hb-help-x:hover{color:var(--txt,#e7eef6);border-color:var(--accent,#4c9aff)}
+.hb-help-body{padding:16px 18px 20px}
+.hb-help-body h4{margin:18px 0 7px;font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--accent,#4c9aff)}
+.hb-help-body h4:first-child{margin-block-start:0}
+.hb-help-body p{margin:0 0 10px}
+.hb-help-body ol,.hb-help-body ul{margin:0 0 10px;padding-inline-start:20px}
+.hb-help-body li{margin-block-end:7px}
+.hb-help-body kbd{font:600 12px/1 var(--mono,ui-monospace,Consolas,monospace);background:var(--panel-2,#1b2533);border:1px solid var(--line,#2b3849);border-radius:4px;padding:2px 5px}
+.hb-help-note{margin-block-start:14px;padding:10px 12px;border-radius:8px;border:1px solid var(--line,#2b3849);background:rgba(127,127,127,.08);font-size:13px;color:var(--dim,#93a2b5)}
+@media (max-width:720px){.hb-help-btn{inset-block-end:12px;inset-inline-end:12px;padding:9px 13px 9px 10px}}
+@media print{.hb-help-cb,.hb-help-btn,.hb-help-wrap{display:none!important}}
+</style>
 </head>
 <body>
 <header>
@@ -1140,5 +1167,47 @@
   renderBrief();
 })();
 </script>
+<!-- ===== Help button and instructions panel ===== -->
+<input type="checkbox" id="hb-help-cb" class="hb-help-cb" aria-label="Show instructions">
+<label for="hb-help-cb" class="hb-help-btn" title="How this works"><span class="hb-q" aria-hidden="true">?</span>Help</label>
+<div class="hb-help-wrap">
+  <label for="hb-help-cb" class="hb-help-bg" aria-label="Close instructions"></label>
+  <div class="hb-help-card" role="dialog" aria-modal="true" aria-label="Instructions">
+    <div class="hb-help-head">
+      <span class="hb-help-title">SENTINEL &mdash; how this lab works</span>
+      <label for="hb-help-cb" class="hb-help-x">Close</label>
+    </div>
+    <div class="hb-help-body">
+      <h4>What this is</h4>
+      <p>A blue team defense lab. Fourteen attacks against ACME Corp, a catalogue of controls, and a budget that will not cover all of them. You choose the layers, run the attack, and watch where the chain breaks.</p>
+
+      <h4>How to use it</h4>
+      <ol>
+        <li>Pick an attack under <strong>Incidents</strong> on the left and read the brief &mdash; it walks through what the attacker does at each stage.</li>
+        <li>Buy controls from the <strong>Control catalogue</strong> on the right. Each one costs budget, and the header shows what you have spent against your cap.</li>
+        <li>Press <strong>Run the attack against my controls</strong>. The attack plays out step by step and stops at the first control that actually breaks it.</li>
+        <li>Read the debrief: which stage you broke, what each control did, and what would still have got through.</li>
+        <li>Change your control set and run it again. <strong>Clear controls</strong> resets the selection without losing your progress.</li>
+      </ol>
+
+      <h4>Threat levels</h4>
+      <p>The buttons in the header switch the attacker you are defending against:</p>
+      <ul>
+        <li><strong>Opportunist</strong> &mdash; commodity attacker, takes the easy path, gives up when it closes. Budget 10.</li>
+        <li><strong>Determined</strong> &mdash; comes back by another route. Budget 12.</li>
+        <li><strong>Insider</strong> &mdash; already has credentials and context. Budget 12.</li>
+      </ul>
+      <p>Re-run the same attack at a higher threat level. A control set that holds against an opportunist often will not hold against an insider &mdash; that comparison is the lesson.</p>
+
+      <h4>Getting the most out of it</h4>
+      <ul>
+        <li>Click any attack or control to open its intel panel, with the ATLAS technique and NIST CSF 2.0 mapping. <kbd>Esc</kbd> closes it.</li>
+        <li>You cannot buy everything, and that is deliberate &mdash; defend the stage that matters rather than every stage that worries you.</li>
+        <li>Try to fail on purpose once: run an attack with no controls, then with one well-chosen control, and compare the two debriefs.</li>
+        <li><strong>Reset lab</strong> in the header clears your controls and progress. Progress is not saved, so reloading the page also starts you over.</li>
+      </ul>
+    </div>
+  </div>
+</div>
 </body>
 </html>
